@@ -23,6 +23,14 @@
 | **Lua eklentileri** | Kendi eylemlerini yaz, Nexapad tuşlarına bağla. |
 | **Güncelleme** | Uygulama güncellemelerini Ayarlar bölümünden kontrol et. |
 
+## Uygulamadan bir görünüm
+
+Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad eşlemesi ortada; atanabilir tuş kodları altta.
+
+<p align="center">
+  <img src="assets/nexapad-rmk-1.8.0.jpg" alt="Nexapad RMK 1.8.0 tuş düzenleme ekranı" width="100%">
+</p>
+
 ## Kurulum
 
 1. [En son sürümü aç](https://github.com/mogretmen8888/nexapad-rmk/releases/latest) ve Windows kurulum paketini indir.
@@ -76,3 +84,4 @@ Hata bildirmek veya fikir paylaşmak için [Issue aç](https://github.com/mogret
 <div align="center">
 <sub>Nexapad RMK · Kendi tuşların, kendi akışın.</sub>
 </div>
+

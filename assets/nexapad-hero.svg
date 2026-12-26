@@ -29,9 +29,9 @@
     <rect x="738" y="130" width="364" height="264" rx="19" fill="#191E2D"/>
     <g stroke="#59617E" stroke-opacity=".45">
       <rect x="756" y="145" width="66" height="42" rx="9" fill="url(#key)"/><rect x="831" y="145" width="66" height="42" rx="9" fill="url(#key)"/><rect x="906" y="145" width="66" height="42" rx="9" fill="url(#key)"/><rect x="981" y="145" width="66" height="42" rx="9" fill="url(#key)"/>
-      <rect x="756" y="196" width="66" height="42" rx="9" fill="url(#key)"/><rect x="831" y="196" width="66" height="42" rx="9" fill="url(#key)"/><rect x="906" y="196" width="66" height="42" rx="9" fill="url(#key)"/><rect x="981" y="196" width="66" height="42" rx="9" fill="url(#key)"/>
+      <rect x="756" y="196" width="66" height="42" rx="9" fill="url(#key)"/><rect x="831" y="196" width="66" height="42" rx="9" fill="url(#key)"/><rect x="906" y="196" width="66" height="42" rx="9" fill="url(#key)"/><rect x="981" y="196" width="66" height="93" rx="9" fill="url(#key)"/>
       <rect x="756" y="247" width="66" height="42" rx="9" fill="url(#key)"/><rect x="831" y="247" width="66" height="42" rx="9" fill="url(#key)"/><rect x="906" y="247" width="66" height="42" rx="9" fill="url(#key)"/>
-      <rect x="756" y="298" width="66" height="42" rx="9" fill="url(#key)"/><rect x="831" y="298" width="66" height="42" rx="9" fill="url(#key)"/><rect x="906" y="298" width="66" height="42" rx="9" fill="url(#key)"/><rect x="981" y="298" width="66" height="42" rx="9" fill="url(#key)"/>
+      <rect x="756" y="298" width="66" height="42" rx="9" fill="url(#key)"/><rect x="831" y="298" width="66" height="42" rx="9" fill="url(#key)"/><rect x="906" y="298" width="66" height="42" rx="9" fill="url(#key)"/><rect x="981" y="298" width="66" height="93" rx="9" fill="url(#key)"/>
       <rect x="756" y="349" width="141" height="42" rx="9" fill="url(#key)"/><rect x="906" y="349" width="66" height="42" rx="9" fill="url(#key)"/>
     </g>
     <g fill="url(#glow)">
