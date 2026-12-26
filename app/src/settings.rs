@@ -11,6 +11,9 @@ fn one() -> f32 {
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Settings {
+    /// false: Buzlu Cam (koyu), true: Atolye (acik)
+    #[serde(default)]
+    pub light_theme: bool,
     /// Pencere kapatilinca sistem tepsisine kucul
     #[serde(default = "yes")]
     pub close_to_tray: bool,
@@ -36,7 +39,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { close_to_tray: true, monitor_app: String::new(), logo_key: false, anim: 0, bmp_fw: false, pad_scale: 1.0, kb_scale: 1.0 }
+        Self { light_theme: false, close_to_tray: true, monitor_app: String::new(), logo_key: false, anim: 0, bmp_fw: false, pad_scale: 1.0, kb_scale: 1.0 }
     }
 }
 

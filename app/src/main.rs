@@ -100,6 +100,7 @@ struct App {
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>, start_hidden: bool, listener: Option<std::net::TcpListener>) -> Self {
+        ui::set_light(settings::Settings::load().light_theme);
         ui::apply(&cc.egui_ctx);
         let (etx, erx) = channel();
         let cmd = device::spawn(etx, cc.egui_ctx.clone());
@@ -287,12 +288,12 @@ impl App {
     fn header(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("header")
             .exact_height(56.0)
-            .frame(Frame::none().fill(ui::BG).inner_margin(Margin::symmetric(16.0, 8.0)))
+            .frame(Frame::none().fill(ui::BG()).inner_margin(Margin::symmetric(16.0, 8.0)))
             .show(ctx, |ui| {
                 let full = ui.max_rect();
-                ui.painter().text(full.left_center(), Align2::LEFT_CENTER, concat!("NEXAPAD RMK ", env!("CARGO_PKG_VERSION")), ui::medium(15.0), ui::ACCENT);
+                ui.painter().text(full.left_center(), Align2::LEFT_CENTER, concat!("NEXAPAD RMK ", env!("CARGO_PKG_VERSION")), ui::medium(15.0), ui::ACCENT());
                 if self.connected && self.old_firmware {
-                    ui.painter().text(full.left_center() + vec2(190.0, 0.0), Align2::LEFT_CENTER, "PAD FIRMWARE'İ ESKİ: 1.2.0 UF2 yükle", ui::medium(13.0), ui::ERR);
+                    ui.painter().text(full.left_center() + vec2(190.0, 0.0), Align2::LEFT_CENTER, "PAD FIRMWARE'İ ESKİ: 1.2.0 UF2 yükle", ui::medium(13.0), ui::ERR());
                 }
                 let mut state = if self.connected { "Bağlı".to_string() } else { "Cihaz aranıyor…".to_string() };
                 if let (true, Some(mv)) = (self.connected, self.vsys) {
@@ -303,7 +304,7 @@ impl App {
                     let mode = names.get(l.effect as usize).copied().unwrap_or("?");
                     state = format!("Işık: {mode}  ·  Parlaklık %{}  ·  Hız %{}     {state}", l.brightness as u32 * 100 / 255, l.speed as u32 * 100 / 255);
                 }
-                let col = if self.connected { ui::TEXT } else { ui::ERR };
+                let col = if self.connected { ui::TEXT() } else { ui::ERR() };
                 ui.painter().text(full.right_center(), Align2::RIGHT_CENTER, state, egui::FontId::proportional(13.0), col);
                 let configure = matches!(self.tab, Tab::Keymap | Tab::Macros | Tab::Save | Tab::Light);
                 let items = [
@@ -334,13 +335,13 @@ impl App {
             .resizable(true)
             .default_height(h)
             .height_range(170.0..=(screen.height() - 290.0).max(180.0))
-            .frame(Frame::none().fill(ui::BG))
+            .frame(Frame::none().fill(ui::BG()))
             .show(ctx, |ui| {
                 ui.set_min_height(ui.available_height());
                 egui::SidePanel::left("submenu")
                     .exact_width(150.0)
                     .resizable(false)
-                    .frame(Frame::none().fill(ui::BG).inner_margin(Margin::symmetric(8.0, 12.0)))
+                    .frame(Frame::none().fill(ui::BG()).inner_margin(Margin::symmetric(8.0, 12.0)))
                     .show_inside(ui, |ui| {
                         for (tab, name) in [(Tab::Keymap, "Keymap"), (Tab::Macros, "Macros"), (Tab::Light, "Lighting"), (Tab::Save, "Save + Load")] {
                             if ui::menu_row(ui, name, self.tab == tab).clicked() {
@@ -349,7 +350,7 @@ impl App {
                         }
                     });
                 egui::CentralPanel::default()
-                    .frame(Frame::none().fill(ui::PANEL).inner_margin(Margin::same(12.0)))
+                    .frame(Frame::none().fill(ui::PANEL()).inner_margin(Margin::same(12.0)))
                     .show_inside(ui, |ui| match self.tab {
                         Tab::Macros => self.macros_view(ui),
                         Tab::Save => self.save_view(ui),
@@ -430,10 +431,10 @@ impl App {
     /// reserve_y: klavyenin altinda/ustunde baska icerik icin ayrilan yukseklik
     fn keyboard_area(ui: &mut egui::Ui, reserve_y: f32, scale: f32) -> (Pos2, f32) {
         let avail = ui.available_size();
-        let fit = ((avail.x - 24.0) / 4.0).min((avail.y - reserve_y) / 5.0).clamp(36.0, 240.0);
+        let fit = ((avail.x - 24.0) / 4.0).min((avail.y - reserve_y) / 5.6).clamp(36.0, 240.0);
         let u = (fit * scale.clamp(0.4, 1.0)).max(28.0);
-        let (area, _) = ui.allocate_exact_size(vec2(avail.x, 5.0 * u + 12.0), Sense::hover());
-        (Pos2::new(area.center().x - 2.0 * u, area.top() + 6.0), u)
+        let (area, _) = ui.allocate_exact_size(vec2(avail.x, 5.0 * u + u * 0.55), Sense::hover());
+        (Pos2::new(area.center().x - 2.0 * u, area.top() + u * 0.22), u)
     }
 
     fn key_rect(origin: Pos2, u: f32, k: &layout::Key) -> Rect {
@@ -460,6 +461,8 @@ impl App {
     fn draw_keyboard(&mut self, ui: &mut egui::Ui, reserve_y: f32) {
         let (origin, u) = Self::keyboard_area(ui, reserve_y, self.settings.pad_scale);
         let mut clicked = None;
+        let pr = ui::Persp { cx: origin.x + 2.0 * u, top: origin.y, h: 5.0 * u };
+        ui::case3d(ui, pr, Rect::from_min_size(origin - vec2(u * 0.14, u * 0.14), vec2(4.28 * u, 5.28 * u)), u * 0.11);
         for k in layout::KEYS.iter() {
             let rect = Self::key_rect(origin, u, k);
             let resp = ui.interact(rect, ui.id().with(("cap", k.row, k.col)), Sense::click());
@@ -467,11 +470,11 @@ impl App {
             let (m, s) = self.legend_of(code);
             // pad'de basili tus her ekranda yanar
             let tone = if self.matrix[k.row * vial::COLS + k.col] { Tone::Lit } else if code == 1 { Tone::Dim } else { Tone::Normal };
-            ui::draw_cap(ui, rect, &resp, &Cap { main: &m, sub: &s, selected: self.sel == Some((k.row, k.col)), tone, enabled: true });
-            self.paint_led(ui, rect, k.row, k.col);
+            let cap = Cap { main: &m, sub: &s, selected: self.sel == Some((k.row, k.col)), tone, enabled: true };
+            ui::key3d(ui, pr, rect, &resp, &cap, self.led_color(k.row, k.col), u * 0.09);
             if self.tab == Tab::Light {
                 if let Some(n) = led_index(k.row, k.col) {
-                    ui.painter().text(rect.right_top() + vec2(-7.0, 6.0), Align2::RIGHT_TOP, n.to_string(), egui::FontId::proportional(10.0), ui::MUTED);
+                    ui.painter().text(rect.right_top() + vec2(-7.0, 6.0), Align2::RIGHT_TOP, n.to_string(), egui::FontId::proportional(10.0), ui::MUTED());
                 }
             }
             if resp.clicked() {
@@ -488,7 +491,7 @@ impl App {
     fn builder(&mut self, ui: &mut egui::Ui) {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Oluşturucu").color(ui::TEXT_DIM));
+            ui.label(RichText::new("Oluşturucu").color(ui::TEXT_DIM()));
             for (i, n) in ["Ctrl", "Shift", "Alt", "Gui", "Sağ taraf"].iter().enumerate() {
                 ui.checkbox(&mut self.b_mods[i], *n);
             }
@@ -532,7 +535,7 @@ impl App {
         egui::SidePanel::left("cats")
             .exact_width(170.0)
             .resizable(false)
-            .frame(Frame::none().fill(ui::PANEL))
+            .frame(Frame::none().fill(ui::PANEL()))
             .show_inside(ui, |ui| {
                 for (c, n) in CATS {
                     if ui::menu_row(ui, n, self.cat == *c).clicked() {
@@ -541,7 +544,7 @@ impl App {
                 }
             });
         egui::CentralPanel::default()
-            .frame(Frame::none().fill(ui::PANEL).inner_margin(Margin::symmetric(12.0, 0.0)))
+            .frame(Frame::none().fill(ui::PANEL()).inner_margin(Margin::symmetric(12.0, 0.0)))
             .show_inside(ui, |ui| {
                 ui.vertical(|ui| {
                         // satirlar: baslik ya da tus (kod, ana yazi, alt yazi, aciklama)
@@ -616,9 +619,9 @@ impl App {
                                             if !basic && !(0x04..=0x1D).contains(code) {
                                                 let text = tip.split("  —  ").last().unwrap_or(tip);
                                                 let text = keycodes::caption(*code).unwrap_or_else(|| text.to_string());
-                                                let galley = ui.painter().layout(text, egui::FontId::proportional(10.0), ui::TEXT_DIM, tile.width());
+                                                let galley = ui.painter().layout(text, egui::FontId::proportional(10.0), ui::TEXT_DIM(), tile.width());
                                                 let at = Pos2::new(tile.center().x - galley.size().x / 2.0, rect.bottom() + 3.0);
-                                                ui.painter().with_clip_rect(tile.intersect(ui.clip_rect())).galley(at, galley, ui::TEXT_DIM);
+                                                ui.painter().with_clip_rect(tile.intersect(ui.clip_rect())).galley(at, galley, ui::TEXT_DIM());
                                             }
                                             ui::draw_cap(ui, rect, &resp, &Cap { main: m, sub: s, selected: false, tone: Tone::Normal, enabled });
                                             if resp.hovered() {
@@ -637,9 +640,9 @@ impl App {
                             None if enabled => "Seçili tuşa atamak için bir koda tıkla".to_string(),
                             None => "Önce yukarıdan bir tuş seç".to_string(),
                         };
-                        ui.label(RichText::new(info).color(ui::TEXT_DIM));
+                        ui.label(RichText::new(info).color(ui::TEXT_DIM()));
                         if self.cat == Cat::Backlight {
-                            ui.label(RichText::new("Ne işe yaradığını görmek için tuşun üstüne gel").size(12.0).color(ui::MUTED));
+                            ui.label(RichText::new("Ne işe yaradığını görmek için tuşun üstüne gel").size(12.0).color(ui::MUTED()));
                         }
                         if extra {
                             self.builder(ui);
@@ -663,7 +666,7 @@ impl App {
     fn macros_view(&mut self, ui: &mut egui::Ui) {
         ui.heading("Makrolar");
         if self.macro_text.is_empty() {
-            ui.label(RichText::new("Makro okunamadı: cihaz bağlı mı?").color(ui::TEXT_DIM));
+            ui.label(RichText::new("Makro okunamadı: cihaz bağlı mı?").color(ui::TEXT_DIM()));
             return;
         }
         ui.horizontal_top(|ui| {
@@ -674,16 +677,16 @@ impl App {
                         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::click());
                         let active = self.macro_sel == i;
                         let t = ui.ctx().animate_bool_with_time(resp.id.with("h"), resp.hovered(), 0.1);
-                        let bg = if active { ui::SURFACE_HI } else { ui::SURFACE.lerp_to_gamma(ui::SURFACE_HI, t * 0.6) };
+                        let bg = if active { ui::SURFACE_HI() } else { ui::SURFACE().lerp_to_gamma(ui::SURFACE_HI(), t * 0.6) };
                         ui.painter().rect_filled(rect, 10.0, bg);
                         if active {
-                            ui.painter().rect_stroke(rect, 10.0, egui::Stroke::new(1.0_f32, ui::HAIRLINE));
+                            ui.painter().rect_stroke(rect, 10.0, egui::Stroke::new(1.0_f32, ui::HAIRLINE()));
                         }
                         let lines = self.macro_text[i].lines().filter(|l| !l.trim().is_empty()).count();
-                        ui.painter().text(rect.left_top() + vec2(14.0, 15.0), Align2::LEFT_CENTER, format!("M{i}"), ui::medium(16.0), ui::TEXT);
+                        ui.painter().text(rect.left_top() + vec2(14.0, 15.0), Align2::LEFT_CENTER, format!("M{i}"), ui::medium(16.0), ui::TEXT());
                         let prev = self.macro_text[i].lines().next().unwrap_or("").to_string();
                         let sub = if lines == 0 { "boş".to_string() } else { format!("{lines} eylem • {prev}") };
-                        ui::fit_text(ui, Pos2::new(rect.left() + 14.0 + (rect.width() - 28.0) / 2.0, rect.bottom() - 13.0), &sub, 11.5, ui::TEXT_DIM, rect.width() - 28.0);
+                        ui::fit_text(ui, Pos2::new(rect.left() + 14.0 + (rect.width() - 28.0) / 2.0, rect.bottom() - 13.0), &sub, 11.5, ui::TEXT_DIM(), rect.width() - 28.0);
                         if resp.clicked() {
                             self.macro_sel = i;
                         }
@@ -694,7 +697,7 @@ impl App {
             ui.vertical(|ui| {
                 let i = self.macro_sel;
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(format!("M{i} — eylem ekle:")).color(ui::TEXT_DIM));
+                    ui.label(RichText::new(format!("M{i} — eylem ekle:")).color(ui::TEXT_DIM()));
                     for (label, tpl) in [("Tuş bas-bırak", "tap KC_A"), ("Tuş basılı", "down KC_LSFT"), ("Tuş bırak", "up KC_LSFT"), ("Bekle (ms)", "delay 50"), ("Metin yaz", "text merhaba")] {
                         if ui.button(label).clicked() {
                             let t = &mut self.macro_text[i];
@@ -712,7 +715,7 @@ impl App {
                         .font(egui::TextStyle::Monospace),
                 );
                 if let Some(e) = &self.macro_err {
-                    ui.colored_label(ui::ERR, e);
+                    ui.colored_label(ui::ERR(), e);
                 }
                 ui.horizontal(|ui| {
                     if ui::primary_button(ui, "Cihaza yaz", self.connected).clicked() {
@@ -722,22 +725,20 @@ impl App {
                         let _ = self.cmd.send(Cmd::ReadAll);
                     }
                 });
-                ui.label(RichText::new("Komutlar: text • tap • down • up • delay • raw").size(12.0).color(ui::MUTED));
+                ui.label(RichText::new("Komutlar: text • tap • down • up • delay • raw").size(12.0).color(ui::MUTED()));
             });
         });
     }
 
     /// Tusun o anki LED rengi (klavye ciziminin cercevesi ve ic isigi)
-    fn paint_led(&self, ui: &egui::Ui, rect: Rect, row: usize, col: usize) {
-        let (Some(l), Some(n)) = (&self.light, led_index(row, col)) else { return };
+    fn led_color(&self, row: usize, col: usize) -> Option<Color32> {
+        let (Some(l), Some(n)) = (&self.light, led_index(row, col)) else { return None };
         let [r, g, b] = self.preview[n];
         if l.effect == 0 || l.brightness == 0 || (r, g, b) == (0, 0, 0) {
-            return;
+            return None;
         }
         let [r, g, b] = scale([r, g, b], 70 + l.brightness as u32 * 185 / 255);
-        let p = ui.painter();
-        p.rect_filled(rect.shrink(1.0), 8.0, Color32::from_rgba_unmultiplied(r, g, b, 45));
-        p.rect_stroke(rect.shrink(1.0), 8.0, egui::Stroke::new(3.0_f32, Color32::from_rgb(r, g, b)));
+        Some(Color32::from_rgb(r, g, b))
     }
 
     /// Firmware'deki (leds.rs) animasyonlarla ayni formul
@@ -780,9 +781,9 @@ impl App {
                 self.seen.iter_mut().for_each(|s| *s = false);
             }
         });
-        ui.label(RichText::new("Parlayan tuş: şu an basılı • Kehribar yazı: daha önce basıldı").color(ui::TEXT_DIM));
+        ui.label(RichText::new("Parlayan tuş: şu an basılı • Kehribar yazı: daha önce basıldı").color(ui::TEXT_DIM()));
         if self.old_firmware {
-            ui.colored_label(ui::ERR, "Pad firmware'i eski: tuşlar bilgisayara gitmeye devam eder. 1.2.0 UF2 yükle.");
+            ui.colored_label(ui::ERR(), "Pad firmware'i eski: tuşlar bilgisayara gitmeye devam eder. 1.2.0 UF2 yükle.");
         }
         let pressed: Vec<String> = (0..vial::ROWS * vial::COLS)
             .filter(|&i| self.matrix[i])
@@ -790,6 +791,8 @@ impl App {
             .collect();
         ui.monospace(format!("Basılı: {}", if pressed.is_empty() { "-".into() } else { pressed.join("  ") }));
         let (origin, u) = Self::keyboard_area(ui, 40.0, self.settings.pad_scale);
+        let pr = ui::Persp { cx: origin.x + 2.0 * u, top: origin.y, h: 5.0 * u };
+        ui::case3d(ui, pr, Rect::from_min_size(origin - vec2(u * 0.14, u * 0.14), vec2(4.28 * u, 5.28 * u)), u * 0.11);
         for k in layout::KEYS.iter() {
             let rect = Self::key_rect(origin, u, k);
             let resp = ui.interact(rect, ui.id().with(("mcap", k.row, k.col)), Sense::hover());
@@ -803,7 +806,7 @@ impl App {
             };
             let label = format!("R{} C{}", k.row, k.col);
             let state = if self.matrix[i] { "BASILI" } else { "boş" };
-            ui::draw_cap(ui, rect, &resp, &Cap { main: &label, sub: state, selected: false, tone, enabled: true });
+            ui::key3d(ui, pr, rect, &resp, &Cap { main: &label, sub: state, selected: false, tone, enabled: true }, None, u * 0.09);
         }
     }
 }
@@ -883,7 +886,7 @@ impl eframe::App for App {
             self.configure_panel(ctx);
         }
 
-        egui::CentralPanel::default().frame(Frame::none().fill(ui::PANEL).inner_margin(Margin::same(24.0))).show(ctx, |ui| match self.tab {
+        egui::CentralPanel::default().frame(Frame::none().fill(ui::PANEL()).inner_margin(Margin::same(24.0))).show(ctx, |ui| match self.tab {
             Tab::Keymap => self.keymap_view(ui),
             Tab::Macros | Tab::Save | Tab::Light => self.keymap_view(ui),
             Tab::Matrix => self.matrix_view(ui),
@@ -904,10 +907,10 @@ impl eframe::App for App {
                 });
                 ui.label(ui::muted(&format!("Klasör: {}", self.plugins.dir.display())));
                 if let Some(e) = &self.plugins.last_error {
-                    ui.colored_label(ui::ERR, e);
+                    ui.colored_label(ui::ERR(), e);
                 }
                 if self.plugins.plugins.is_empty() {
-                    ui.label(RichText::new("Plugin yok").color(ui::TEXT_DIM));
+                    ui.label(RichText::new("Plugin yok").color(ui::TEXT_DIM()));
                 }
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     for p in &self.plugins.plugins {
@@ -915,16 +918,16 @@ impl eframe::App for App {
                             ui.set_width(ui.available_width());
                             ui.label(RichText::new(&p.name).font(ui::medium(16.0)));
                             if !p.description.is_empty() {
-                                ui.label(RichText::new(&p.description).color(ui::TEXT_DIM));
+                                ui.label(RichText::new(&p.description).color(ui::TEXT_DIM()));
                             }
                             for h in &p.hotkeys {
                                 match &h.error {
-                                    None => ui.colored_label(ui::OK, format!("●  {}", h.label)),
-                                    Some(e) => ui.colored_label(ui::ERR, format!("●  {}: {}", h.label, e)),
+                                    None => ui.colored_label(ui::OK(), format!("●  {}", h.label)),
+                                    Some(e) => ui.colored_label(ui::ERR(), format!("●  {}: {}", h.label, e)),
                                 };
                             }
                             if !p.actions.is_empty() {
-                                ui.label(RichText::new("Tuşları: Tuşlar sekmesi > User kategorisinden pad tuşuna ata").size(12.0).color(ui::MUTED));
+                                ui.label(RichText::new("Tuşları: Tuşlar sekmesi > User kategorisinden pad tuşuna ata").size(12.0).color(ui::MUTED()));
                             }
                             for def in &p.settings {
                                 let label = def.label.clone().unwrap_or_else(|| def.key.clone());
@@ -954,7 +957,7 @@ impl eframe::App for App {
                                 }
                             }
                             if let Some(e) = p.error() {
-                                ui.colored_label(ui::ERR, e);
+                                ui.colored_label(ui::ERR(), e);
                             }
                         });
                     }
@@ -962,6 +965,18 @@ impl eframe::App for App {
             }
             Tab::Settings => {
                 ui.heading("Ayarlar");
+                ui.horizontal(|ui| {
+                    ui.label("Tema");
+                    let mut light = self.settings.light_theme;
+                    ui.selectable_value(&mut light, false, "Buzlu Cam (koyu)");
+                    ui.selectable_value(&mut light, true, "Atölye (açık)");
+                    if light != self.settings.light_theme {
+                        self.settings.light_theme = light;
+                        self.settings.save();
+                        ui::set_light(light);
+                        ui::apply(ui.ctx());
+                    }
+                });
                 ui::card().show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     let mut a = self.autostart;
@@ -978,7 +993,7 @@ impl eframe::App for App {
                         self.settings.save();
                     }
                     if self.tray.is_none() {
-                        ui.colored_label(ui::ERR, "Sistem tepsisi ikonu oluşturulamadı; pencere kapatılınca uygulama kapanır.");
+                        ui.colored_label(ui::ERR(), "Sistem tepsisi ikonu oluşturulamadı; pencere kapatılınca uygulama kapanır.");
                     }
                 });
                 ui.add_space(12.0);
