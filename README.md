@@ -31,6 +31,13 @@ Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad
   <img src="assets/nexapad-rmk-1.8.0.jpg" alt="Nexapad RMK 1.8.0 tuş düzenleme ekranı" width="100%">
 </p>
 
+## Sürüm hakkında
+
+### v1.8.1
+
+- Makrolarda metin yazma hızı artırıldı.
+- Firmware 1.2.1 güncellendi. Uygulama içi güncelleme firmware’i yüklemez; firmware’i paket içindeki `.uf2` dosyasıyla ayrıca güncelle.
+
 ## Kurulum
 
 1. [En son sürümü aç](https://github.com/mogretmen8888/nexapad-rmk/releases/latest) ve Windows kurulum paketini indir.
