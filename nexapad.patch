@@ -212,7 +212,7 @@ index 2a603eca8..823329032 100644
  
              Cmd::GetLayout => serve::<command::GetLayout, _>(self, msg).await,
 diff --git a/rmk/src/keyboard.rs b/rmk/src/keyboard.rs
-index d3ca92351..04b3ae218 100644
+index d3ca92351..fbee97d89 100644
 --- a/rmk/src/keyboard.rs
 +++ b/rmk/src/keyboard.rs
 @@ -269,6 +269,13 @@ impl<'a> Keyboard<'a> {
@@ -242,6 +242,27 @@ index d3ca92351..04b3ae218 100644
              Action::KeyboardControl(c) => self.process_action_keyboard_control(c, event).await,
              Action::Special(special_key) => warn!("SpecialKey variant not supported: {:?}", special_key),
              Action::User(id) => self.process_user(id, event).await,
+@@ -887,17 +898,17 @@ impl<'a> Keyboard<'a> {
+                     let modifiers = ModifierCombination::new().with_left_shift(shift);
+                     self.update_output(press, Output::Key(key), ModifierCombination::new());
+                     self.send_keyboard_report(modifiers).await;
+-                    Timer::after_millis(10).await;
++                    Timer::after_millis(1).await;
+                     self.update_output(release, Output::Key(key), ModifierCombination::new());
+                     self.send_keyboard_report(modifiers).await;
+                 }
+                 // The text ends here
+                 if !matches!(self.keymap.macros(|m| m.peek_op()), Some(MacroOp::Char(_))) {
+-                    Timer::after_millis(10).await;
++                    Timer::after_millis(1).await;
+                     self.send_keyboard_report_with_resolved_modifiers(false).await;
+                 }
+                 if shift {
+-                    self.macro_due = Instant::now() + Duration::from_millis(10);
++                    self.macro_due = Instant::now() + Duration::from_millis(1);
+                 }
+                 return;
+             }
 diff --git a/rmk/src/lib.rs b/rmk/src/lib.rs
 index d7cf21cb5..f10b0d544 100644
 --- a/rmk/src/lib.rs

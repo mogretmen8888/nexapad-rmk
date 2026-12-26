@@ -1,1 +1,1 @@
-Uygulama içinden güncelleme eklendi (Ayarlar > Güncelle). Firmware değişmedi (1.2.0).
+Makrolarda metin yazma cok hizlandirildi. Bunun icin firmware 1.2.1 UF2 elle yuklenmeli (uygulama ici guncelleme firmware yuklemez).

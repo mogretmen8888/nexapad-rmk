@@ -1,87 +1,12 @@
-<div align="center">
+# Nexapad RMK
 
-<img src="assets/nexapad-hero.svg" alt="Nexapad RMK — kompakt makropad ve kontrol arayüzü" width="100%">
+17 tuşlu Nexapad makropad (Raspberry Pi Pico) için RMK firmware ve Windows yapılandırma uygulaması.
 
-### Küçük pad. Kendi akışın.
+- Tuş atama, katmanlar, makrolar, tuş testi
+- Tuş başına ARGB ve animasyonlar
+- Lua plugin sistemi
+- Uygulama içinden güncelleme
 
-**Nexapad RMK**, 17 tuşlu Nexapad makropad için geliştirilen açık kaynak firmware ve Windows kontrol uygulamasıdır. Tuşlarını, katmanlarını, makrolarını ve ışıklarını tek yerden düzenle; Lua eklentileriyle kendi iş akışına bağla.
+Kurulum dosyaları [Releases](../../releases/latest) sayfasında. Pin bağlantıları zip içindeki BENI-OKU dosyasında.
 
-[İndir](https://github.com/mogretmen8888/nexapad-rmk/releases/latest) · [Kurulum](#kurulum) · [Özellikler](#özellikler) · [Geliştirme](#geliştirme)
-
-</div>
-
----
-
-## Nexapad’ini kendine göre ayarla
-
-| | |
-|---|---|
-| **Tuş düzeni** | 17 fiziksel tuşu yeniden ata, 4 katman arasında geçiş yap. |
-| **Makrolar** | Tek tuşla tekrarlanan kısayolları ve işlerini çalıştır. |
-| **RGB** | Tuş başına ARGB rengini seç, animasyonları düzenle. |
-| **Tuş testi** | Pad’de bastığın tuşları uygulama içinde anında gör. |
-| **Lua eklentileri** | Kendi eylemlerini yaz, Nexapad tuşlarına bağla. |
-| **Güncelleme** | Uygulama güncellemelerini Ayarlar bölümünden kontrol et. |
-
-## Uygulamadan bir görünüm
-
-Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad eşlemesi ortada; atanabilir tuş kodları altta.
-
-<p align="center">
-  <img src="assets/nexapad-rmk-1.8.0.jpg" alt="Nexapad RMK 1.8.0 tuş düzenleme ekranı" width="100%">
-</p>
-
-## Kurulum
-
-1. [En son sürümü aç](https://github.com/mogretmen8888/nexapad-rmk/releases/latest) ve Windows kurulum paketini indir.
-2. Kurulum dosyasını çalıştırıp Nexapad’i USB üzerinden bilgisayara bağla.
-3. Uygulamadan tuşlarını ve katmanlarını düzenle.
-
-Firmware’i elle yüklemen gerekiyorsa ilgili sürümün `.uf2` dosyasını kullan. Bağlantı pinleri ve yükleme adımları sürüm paketindeki `BENI-OKU` dosyasında yer alır. Firmware yüklerken yalnızca Nexapad’in donanımına uygun dosyayı kullan.
-
-## Eklentiler
-
-Eklentiler Lua 5.4 ile yazılır ve derleme gerektirmeden uygulamanın eklenti klasörüne eklenebilir. Her eklenti `plugin.toml` içinde eylem ve ayarlarını tanımlar; `main.lua` içinde `on_action(id)` ile bu eylemleri işler.
-
-Örnekler ve eklenti biçimi için [Plugin Rehberi](app/PLUGIN_REHBERI.md) dosyasına bak.
-
-## Geliştirme
-
-Kaynakları hazırlamak için kök dizinde:
-
-```sh
-sh setup.sh
-```
-
-Windows uygulamasını derlemek için:
-
-```sh
-cd app
-cargo build --release
-```
-
-Firmware’i derlemek için:
-
-```sh
-cd firmware
-cargo build --release
-```
-
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.8.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
-
-## Donanım
-
-- 17 tuşlu Nexapad makropad
-- Raspberry Pi Pico / RP2040
-- USB bağlantısı
-
-## Katkı
-
-Hata bildirmek veya fikir paylaşmak için [Issue aç](https://github.com/mogretmen8888/nexapad-rmk/issues). Kod katkıları için pull request gönderebilirsin.
-
----
-
-<div align="center">
-<sub>Nexapad RMK · Kendi tuşların, kendi akışın.</sub>
-</div>
-
+Derleme: `sh setup.sh`, ardından `app/` veya `firmware/` içinde `cargo build --release`.
