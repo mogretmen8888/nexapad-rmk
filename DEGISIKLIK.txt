@@ -1,0 +1,1 @@
+Uygulama içinden güncelleme eklendi (Ayarlar > Güncelle). Firmware değişmedi (1.2.0).

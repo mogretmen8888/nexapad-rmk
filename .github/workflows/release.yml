@@ -1,0 +1,27 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+      - run: rustup target add x86_64-pc-windows-gnu
+      - run: sh setup.sh
+      - run: cargo build --release --locked --target x86_64-pc-windows-gnu
+        working-directory: app
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
+      - run: |
+          v="${GITHUB_REF_NAME#v}"
+          mkdir dist
+          cp dagitim/* dist/
+          cp app/assets/nexapad.ico app/target/x86_64-pc-windows-gnu/release/nexapad-rmk.exe dist/
+          (cd dist && zip -r "../nexapad-rmk-$v.zip" .)
+          gh release create "$GITHUB_REF_NAME" "nexapad-rmk-$v.zip" dist/nexapad-rmk.exe dist/*.uf2 --title "Nexapad RMK $v" --notes-file DEGISIKLIK.txt --latest
+        env:
+          GH_TOKEN: ${{ github.token }}

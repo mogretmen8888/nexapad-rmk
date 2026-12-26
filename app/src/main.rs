@@ -7,6 +7,7 @@ mod plugins;
 mod settings;
 mod tray;
 mod ui;
+mod update;
 mod vial;
 
 use device::{Cmd, Evt};
@@ -57,6 +58,7 @@ const CATS: &[(Cat, &str)] = &[
 ];
 
 struct App {
+    updater: update::Updater,
     cmd: tokio::sync::mpsc::UnboundedSender<Cmd>,
     evt: Receiver<Evt>,
     connected: bool,
@@ -129,6 +131,7 @@ impl App {
             win.hide();
         }
         Self {
+            updater: update::Updater::new(&cc.egui_ctx),
             cmd,
             evt: erx,
             connected: false,
@@ -175,6 +178,46 @@ impl App {
     fn quit_app(&self, ctx: &egui::Context) {
         self.quitting.store(true, Ordering::SeqCst);
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
+    fn update_card(&mut self, ui: &mut egui::Ui) {
+        use update::State;
+        ui::card().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(concat!("Sürüm ", env!("CARGO_PKG_VERSION")));
+            let ctx = ui.ctx().clone();
+            match self.updater.state() {
+                State::Idle => {}
+                State::Checking => {
+                    ui.label(ui::muted("Denetleniyor…"));
+                }
+                State::UpToDate => {
+                    ui.label(ui::muted("Uygulama güncel"));
+                }
+                State::Available { version, .. } => {
+                    if ui::primary_button(ui, &format!("Güncelle ({version})"), true).clicked() {
+                        self.updater.install(&ctx);
+                    }
+                }
+                State::Downloading => {
+                    ui.label(ui::muted("İndiriliyor…"));
+                }
+                State::Installed => {
+                    if ui::primary_button(ui, "Yeniden başlat", true).clicked() {
+                        match std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--guncellendi").spawn()) {
+                            Ok(_) => self.quit_app(&ctx),
+                            Err(e) => self.log.push(format!("Yeniden başlatılamadı: {e}")),
+                        }
+                    }
+                }
+                State::Error(e) => {
+                    ui.colored_label(ui::ERR(), e);
+                }
+            }
+            if !matches!(self.updater.state(), State::Installed) && ui.button("Güncellemeleri denetle").clicked() {
+                self.updater.check(&ctx);
+            }
+        });
     }
 
     fn assign(&mut self, code: u16) {
@@ -294,6 +337,14 @@ impl App {
                 ui.painter().text(full.left_center(), Align2::LEFT_CENTER, concat!("NEXAPAD RMK ", env!("CARGO_PKG_VERSION")), ui::medium(15.0), ui::ACCENT());
                 if self.connected && self.old_firmware {
                     ui.painter().text(full.left_center() + vec2(190.0, 0.0), Align2::LEFT_CENTER, "PAD FIRMWARE'İ ESKİ: 1.2.0 UF2 yükle", ui::medium(13.0), ui::ERR());
+                }
+                if matches!(self.updater.state(), update::State::Available { .. }) && !(self.connected && self.old_firmware) {
+                    let x = 190.0;
+                    let r = Rect::from_min_size(full.left_center() + vec2(x, -13.0), vec2(90.0, 26.0));
+                    if ui.put(r, egui::Button::new("Güncelle")).clicked() {
+                        self.tab = Tab::Settings;
+                        self.updater.install(ui.ctx());
+                    }
                 }
                 let mut state = if self.connected { "Bağlı".to_string() } else { "Cihaz aranıyor…".to_string() };
                 if let (true, Some(mv)) = (self.connected, self.vsys) {
@@ -997,6 +1048,8 @@ impl eframe::App for App {
                     }
                 });
                 ui.add_space(12.0);
+                self.update_card(ui);
+                ui.add_space(12.0);
                 ui.collapsing("Kayıt", |ui| {
                     egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
                         for l in &self.log {
@@ -1170,6 +1223,14 @@ fn draw_basic_layout(ui: &mut egui::Ui, enabled: bool, height: f32, hover: &mut 
 fn main() -> eframe::Result<()> {
     let start_hidden = std::env::args().any(|a| a == "--tray");
     // Tek kopya: zaten calisan varsa onu one getir ve cik (ayni F tuslarini iki kopya tutmasin)
+    if std::env::args().any(|a| a == "--guncellendi") {
+        for _ in 0..50 {
+            if std::net::TcpListener::bind(IPC_ADDR).is_ok() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
     let listener = match std::net::TcpListener::bind(IPC_ADDR) {
         Ok(l) => Some(l),
         Err(_) => {

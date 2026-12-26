@@ -1,0 +1,54 @@
+﻿NEXAPAD RMK 1.8.0 - OKU BENI
+
+KURULUM
+1. Zip'i tamamen bir klasore cikar.
+2. FIRMWARE: BOOTSEL basiliyken USB'ye tak, nexapad-rmk-firmware-1.2.0.uf2 dosyasini
+   RPI-RP2 surucusune kopyala. (.bat bunu YAPMAZ, elle kopyalaman gerekir.)
+3. UYGULAMA: KURULUM-OLUSTUR.bat -> Cikti\NexapadRMK-Kurulum-1.8.0.exe
+Uygulamada "PAD FIRMWARE'I ESKI" yaziyorsa 2. adimi yapmamissindir.
+
+GUNCELLEME
+Ayarlar > Guncellemeleri denetle. Yeni surum varsa Guncelle'ye bas, sonra Yeniden baslat.
+
+PIN BAGLANTILARI (GP adi / Pico bacak numarasi)
+Satirlar : Satir0=GP1/2  Satir1=GP2/4  Satir2=GP3/5  Satir3=GP4/6  Satir4=GP5/7
+Sutunlar : Sutun0=GP19/25  Sutun1=GP18/24  Sutun2=GP17/22  Sutun3=GP16/21
+Diyot    : yok
+LED DIN  : GP0/1 (araya 330 ohm)
+LED 5V   : VBUS/40
+LED GND  : GND/38
+LED tipi : WS2812B veya SK6812 RGB (RGBW degil), 17 adet
+LED 5V-GND arasina 1000 uF kondansator onerilir.
+
+LED SIRASI (DOUT bir sonrakinin DIN'ine)
+1 Stop, 2 Play, 3 Prev, 4 Next, 5 Num+, 6 F21, 7 F20, 8 F19, 9 F16,
+10 F17, 11 F18, 12 F15, 13 F14, 14 F13, 15 Num0, 16 PrtSc, 17 NumEnter
+
+TUS KONUMLARI (satir,sutun)
+Stop 0,0  Play 0,1  Prev 0,2  Next 0,3
+F19 1,0   F20 1,1   F21 1,2   Num+ 2,3
+F16 2,0   F17 2,1   F18 2,2
+F13 3,0   F14 3,1   F15 3,2   NumEnter 4,3
+Num0 4,1  PrtSc 4,2
+
+FIZIKSEL ARIZA REHBERI (once USB'yi cek)
+* Tek tus calismiyor: switch bacaklarindaki lehim, kopuk tel veya bozuk switch.
+  Switch'in iki bacagini kisa bir telle birlestir (USB takili, Tus testi acik);
+  tus yanarsa switch bozuk, yanmazsa tel/lehim kopuk.
+* Bir satir komple calismiyor: o satirin Pico pinindeki tel.
+* Bir sutun komple calismiyor: o sutunun Pico pinindeki tel.
+* Basmadigin tus da yaniyor: uc tusa birlikte basinca diyotsuz matriste normaldir.
+  Tek tusta oluyorsa lehim koprusu (kisa devre) ara.
+* Tus surekli basili: switch sikismis veya satir-sutun kisa devre.
+* Hicbir LED yanmiyor: 5V, GND, GP0 ve ILK LED'in DIN tarafini kontrol et.
+  Uygulamada isik "Kapali" veya parlaklik 0 olmasin.
+* LED'ler bir yerden sonra yanmiyor: son yanan LED'in DOUT'u, sonraki LED'in DIN'i,
+  5V/GND'si veya LED'in kendisi.
+* Yanlis renk / titreme: GND baglantisi, kondansator; duzelmezse veri hattina
+  74AHCT125 seviye donusturucu.
+* Pad bilgisayarda gorunmuyor: veri tasiyan USB kablosu kullan, baska port dene,
+  5V-GND kisa devresi var mi bak (LED kablolarini sokup dene).
+* Pico isiniyor: HEMEN cek, kisa devre var.
+
+PLUGINLER
+Belgeler\Nexapad RMK\plugins  (her plugin kendi klasorunde, icinde plugin.toml)
