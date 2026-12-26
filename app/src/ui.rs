@@ -36,47 +36,47 @@ pub fn is_light() -> bool {
 }
 #[allow(non_snake_case)]
 pub fn BG() -> Color32 {
-    if is_light() { Color32::from_rgb(0xc6, 0xcc, 0xd1) } else { Color32::from_rgb(0x25, 0x2a, 0x4e) }
+    if is_light() { Color32::from_rgb(0xc3, 0xc5, 0xc9) } else { Color32::from_rgb(0x2b, 0x2c, 0x30) }
 }
 #[allow(non_snake_case)]
 pub fn PANEL() -> Color32 {
-    if is_light() { Color32::from_rgb(0xd5, 0xd9, 0xdc) } else { Color32::from_rgb(0x1b, 0x1f, 0x3b) }
+    if is_light() { Color32::from_rgb(0xcf, 0xd1, 0xd5) } else { Color32::from_rgb(0x23, 0x24, 0x27) }
 }
 #[allow(non_snake_case)]
 pub fn SURFACE() -> Color32 {
-    if is_light() { Color32::from_rgb(0xe2, 0xe5, 0xe7) } else { Color32::from_rgb(0x2c, 0x32, 0x5c) }
+    if is_light() { Color32::from_rgb(0xd9, 0xdb, 0xde) } else { Color32::from_rgb(0x30, 0x31, 0x36) }
 }
 #[allow(non_snake_case)]
 pub fn SURFACE_HI() -> Color32 {
-    if is_light() { Color32::from_rgb(0xb6, 0xbd, 0xc3) } else { Color32::from_rgb(0x3b, 0x42, 0x74) }
+    if is_light() { Color32::from_rgb(0xb4, 0xb6, 0xbc) } else { Color32::from_rgb(0x3a, 0x3b, 0x40) }
 }
 #[allow(non_snake_case)]
 pub fn HAIRLINE() -> Color32 {
-    if is_light() { Color32::from_rgb(0xaa, 0xb1, 0xb8) } else { Color32::from_rgb(0x3c, 0x42, 0x70) }
+    if is_light() { Color32::from_rgb(0xa9, 0xab, 0xb1) } else { Color32::from_rgb(0x38, 0x39, 0x3e) }
 }
 #[allow(non_snake_case)]
 pub fn BORDER() -> Color32 {
-    if is_light() { Color32::from_rgb(0xaa, 0xb1, 0xb8) } else { Color32::from_rgb(0x3c, 0x42, 0x70) }
+    if is_light() { Color32::from_rgb(0xa9, 0xab, 0xb1) } else { Color32::from_rgb(0x38, 0x39, 0x3e) }
 }
 #[allow(non_snake_case)]
 pub fn TEXT() -> Color32 {
-    if is_light() { Color32::from_rgb(0x1d, 0x25, 0x2c) } else { Color32::from_rgb(0xe8, 0xeb, 0xff) }
+    if is_light() { Color32::from_rgb(0x1f, 0x20, 0x24) } else { Color32::from_rgb(0xec, 0xed, 0xed) }
 }
 #[allow(non_snake_case)]
 pub fn TEXT_DIM() -> Color32 {
-    if is_light() { Color32::from_rgb(0x38, 0x43, 0x4d) } else { Color32::from_rgb(0xc3, 0xc8, 0xee) }
+    if is_light() { Color32::from_rgb(0x36, 0x38, 0x3e) } else { Color32::from_rgb(0xc6, 0xc8, 0xcd) }
 }
 #[allow(non_snake_case)]
 pub fn MUTED() -> Color32 {
-    if is_light() { Color32::from_rgb(0x52, 0x5d, 0x67) } else { Color32::from_rgb(0x95, 0x9c, 0xc9) }
+    if is_light() { Color32::from_rgb(0x50, 0x52, 0x5a) } else { Color32::from_rgb(0xa9, 0xab, 0xb2) }
 }
 #[allow(non_snake_case)]
 pub fn ACCENT() -> Color32 {
-    if is_light() { Color32::from_rgb(0xb9, 0x45, 0x0f) } else { Color32::from_rgb(0x78, 0xeb, 0xff) }
+    if is_light() { Color32::from_rgb(0x2c, 0x2d, 0x31) } else { Color32::from_rgb(0xe8, 0xe9, 0xec) }
 }
 #[allow(non_snake_case)]
 pub fn ON_ACCENT() -> Color32 {
-    if is_light() { Color32::from_rgb(0xff, 0xff, 0xff) } else { Color32::from_rgb(0x10, 0x23, 0x3a) }
+    if is_light() { Color32::from_rgb(0xf2, 0xf3, 0xf5) } else { Color32::from_rgb(0x23, 0x24, 0x27) }
 }
 #[allow(non_snake_case)]
 pub fn OK() -> Color32 {
@@ -84,7 +84,7 @@ pub fn OK() -> Color32 {
 }
 #[allow(non_snake_case)]
 pub fn WARN() -> Color32 {
-    if is_light() { Color32::from_rgb(0xb9, 0x45, 0x0f) } else { Color32::from_rgb(0x78, 0xeb, 0xff) }
+    if is_light() { Color32::from_rgb(0x8a, 0x4b, 0x00) } else { Color32::from_rgb(0xff, 0xb4, 0x54) }
 }
 #[allow(non_snake_case)]
 pub fn ERR() -> Color32 {
@@ -108,11 +108,11 @@ pub fn KEY_TOP_DIM() -> Color32 {
 }
 #[allow(non_snake_case)]
 pub fn HOVER() -> Color32 {
-    if is_light() { Color32::from_rgb(0xc9, 0xce, 0xd3) } else { Color32::from_rgb(0x45, 0x4d, 0x86) }
+    if is_light() { Color32::from_rgb(0xc0, 0xc2, 0xc7) } else { Color32::from_rgb(0x44, 0x45, 0x4b) }
 }
 #[allow(non_snake_case)]
 pub fn ACTIVE() -> Color32 {
-    if is_light() { Color32::from_rgb(0xbc, 0xc3, 0xc9) } else { Color32::from_rgb(0x52, 0x5b, 0x99) }
+    if is_light() { Color32::from_rgb(0xb0, 0xb2, 0xb8) } else { Color32::from_rgb(0x4d, 0x4e, 0x55) }
 }
 pub fn apply(ctx: &egui::Context) {
     // yazi tipi: Inter (SIL OFL), Turkce karakterler tam
@@ -218,45 +218,8 @@ pub fn fit_text(ui: &Ui, pos: Pos2, text: &str, mut size: f32, color: Color32, m
 }
 
 pub fn draw_cap(ui: &Ui, rect: Rect, resp: &Response, cap: &Cap) {
-    let hot = ui.ctx().animate_bool_with_time(resp.id.with("hot"), resp.hovered() && cap.enabled, 0.12);
-    let painter = ui.painter();
-    let md = rect.width().min(rect.height());
-    let r = (md * 0.14).clamp(6.0, 10.0);
-    let pad = (md * 0.07).max(3.0);
-    let alpha = if cap.enabled { 1.0 } else { 0.45 };
-
-    painter.rect_filled(rect.translate(vec2(0.0, 2.0)), r, Color32::from_black_alpha(110));
-    painter.rect_filled(rect, r, KEY_BASE());
-    let top = Rect::from_min_max(rect.min + vec2(pad, pad * 0.8), rect.max - vec2(pad, pad * 2.2));
-    let (face, fg, sub_fg) = match cap.tone {
-        Tone::Normal => (KEY_TOP().lerp_to_gamma(KEY_TOP_HOT(), hot), ACCENT(), MUTED()),
-        Tone::Dim => (KEY_TOP_DIM().lerp_to_gamma(KEY_TOP(), hot), MUTED(), MUTED()),
-        Tone::Lit => (ACCENT(), ON_ACCENT(), ON_ACCENT()),
-        Tone::Seen => (ON_ACCENT().lerp_to_gamma(ACCENT(), 0.35), TEXT(), TEXT()),
-    };
-    painter.rect_filled(top, r - 2.0, face.linear_multiply(alpha));
-    painter.rect_stroke(top, r - 2.0, Stroke::new(1.0_f32, Color32::from_white_alpha(20)));
-    if cap.selected {
-        painter.rect_stroke(rect.expand(1.5), r + 1.5, Stroke::new(2.0_f32, ACCENT()));
-    }
-
-    let scale = (top.width() / 52.0).clamp(0.8, 1.45);
-    let len = cap.main.chars().count();
-    let base = match len {
-        0 | 1 => 22.0,
-        2 => 19.0,
-        3..=4 => 16.0,
-        5..=6 => 14.0,
-        _ => 12.0,
-    } * scale;
-    let max_w = top.width() - 8.0;
-    let fgc = fg.linear_multiply(alpha);
-    if cap.sub.is_empty() {
-        fit_text(ui, top.center(), cap.main, base, fgc, max_w);
-    } else {
-        fit_text(ui, top.center() - vec2(0.0, top.height() * 0.1), cap.main, base, fgc, max_w);
-        fit_text(ui, Pos2::new(top.center().x, top.bottom() - top.height() * 0.19), cap.sub, 11.0, sub_fg.linear_multiply(alpha), max_w);
-    }
+    let pr = Persp { cx: rect.center().x, top: rect.top(), h: rect.height() };
+    key3d(ui, pr, rect, resp, cap, None, 0.0);
 }
 
 // ---------------- Kenar menu ----------------
@@ -459,7 +422,7 @@ impl Persp {
         [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()]
             .iter()
             .map(|p| {
-                let k = 0.965 + 0.035 * ((p.y - self.top) / self.h).clamp(0.0, 1.0);
+                let k = 1.0 + 0.0 * ((p.y - self.top) / self.h).clamp(0.0, 1.0);
                 Pos2::new(self.cx + (p.x - self.cx) * k, p.y + dy)
             })
             .collect()
@@ -473,51 +436,71 @@ fn poly(p: &egui::Painter, pts: Vec<Pos2>, fill: Color32, line: Color32) {
 /// Pad govdesi (kalinligi olan plaka)
 pub fn case3d(ui: &Ui, pr: Persp, r: Rect, depth: f32) {
     let p = ui.painter();
-    let (side, top) = if is_light() {
-        (Color32::from_rgb(0x59, 0x62, 0x6a), Color32::from_rgb(0x9d, 0xa5, 0xac))
-    } else {
-        (Color32::from_rgb(0x10, 0x13, 0x28), Color32::from_rgb(0x30, 0x37, 0x66))
-    };
+    let (side, top) = (Color32::from_rgb(0x0b, 0x0c, 0x0d), Color32::from_rgb(0x14, 0x15, 0x17));
     poly(p, pr.quad(r, depth * 1.8), Color32::from_black_alpha(60), Color32::TRANSPARENT);
     poly(p, pr.quad(r, depth), side, side);
     poly(p, pr.quad(r, 0.0), top, HAIRLINE());
 }
 
-/// Tek 3D tus. `led` varsa koyu temada alttan vurur ve cami boyar.
-pub fn key3d(ui: &Ui, pr: Persp, r: Rect, resp: &Response, cap: &Cap, led: Option<Color32>, depth: f32) {
+/// Pudding keycap: sutlu yari saydam etek (LED rengi), mat koyu ust yuz, ayni renkte yazi.
+pub fn key3d(ui: &Ui, _pr: Persp, r: Rect, resp: &Response, cap: &Cap, led: Option<Color32>, _depth: f32) {
     let hot = ui.ctx().animate_bool_with_time(resp.id.with("hot3d"), resp.hovered(), 0.12);
     let down = ui.ctx().animate_bool_with_time(resp.id.with("down"), matches!(cap.tone, Tone::Lit) || resp.is_pointer_button_down_on(), 0.06);
-    let lift = -depth * (1.0 - 0.7 * down);
     let p = ui.painter();
-    let tint = |c: Color32, t: f32| led.map_or(c, |l| c.lerp_to_gamma(l, t));
+    let short = r.width().min(r.height());
+    let r = r.shrink(short * 0.02).translate(vec2(0.0, short * 0.035 * down));
+    let round = short * 0.14;
+    let milk = Color32::from_rgb(0xd8, 0xda, 0xde);
+    let white = Color32::WHITE;
     if let Some(l) = led {
-        for (grow, a) in [(7.0, 22), (3.5, 48)] {
-            poly(p, pr.quad(r.expand(grow), 0.0), Color32::from_rgba_unmultiplied(l.r(), l.g(), l.b(), a), Color32::TRANSPARENT);
+        for (grow, a) in [(0.11, 14), (0.075, 24), (0.04, 46)] {
+            let g = short * grow;
+            p.rect_filled(r.expand(g), round + g, Color32::from_rgba_unmultiplied(l.r(), l.g(), l.b(), a));
         }
     }
-    let (face, fg) = match cap.tone {
-        Tone::Lit => (ACCENT(), ON_ACCENT()),
-        Tone::Seen => (KEY_TOP().lerp_to_gamma(ACCENT(), 0.4), TEXT()),
-        Tone::Dim => (KEY_TOP_DIM(), MUTED()),
-        Tone::Normal => (tint(KEY_TOP().lerp_to_gamma(KEY_TOP_HOT(), hot), 0.32), TEXT()),
+    // etek: alttan uste acilan uc katman
+    let base = led.unwrap_or(milk);
+    p.rect_filled(r, round, base.lerp_to_gamma(Color32::BLACK, 0.08));
+    let mut band = r;
+    band.max.y -= r.height() * 0.05;
+    p.rect_filled(band, round, base.lerp_to_gamma(white, 0.3));
+    band.max.y = r.top() + r.height() * 0.5;
+    p.rect_filled(band, round, base.lerp_to_gamma(white, 0.62));
+    p.line_segment(
+        [r.left_bottom() + vec2(round, -1.5), r.right_bottom() + vec2(-round, -1.5)],
+        Stroke::new(2.0_f32, Color32::from_white_alpha(150)),
+    );
+    // ust yuz
+    let top = Rect::from_min_max(
+        r.min + vec2(short * 0.1, short * 0.035),
+        r.max - vec2(short * 0.1, short * (0.22 - 0.07 * down)),
+    );
+    let face = match cap.tone {
+        Tone::Lit => Color32::from_rgb(0x6a, 0x6c, 0x74),
+        Tone::Seen => Color32::from_rgb(0x2f, 0x55, 0x45),
+        _ => Color32::from_rgb(0x2b, 0x2c, 0x30).lerp_to_gamma(Color32::from_rgb(0x42, 0x43, 0x4a), hot),
     };
-    let side = tint(KEY_BASE(), 0.55);
-    let base = pr.quad(r, 0.0);
-    let top = pr.quad(r, lift);
-    // yan yuzler: her kenar icin bir dortgen
-    for i in [1, 3, 2] {
-        let j = (i + 1) % 4;
-        poly(p, vec![top[i], top[j], base[j], base[i]], side, side);
+    p.rect_filled(top.translate(vec2(0.0, 3.0)), round, Color32::from_black_alpha(70));
+    p.rect_filled(top, round, face);
+    p.line_segment(
+        [top.left_top() + vec2(round, 1.0), top.right_top() + vec2(-round, 1.0)],
+        Stroke::new(1.0_f32, Color32::from_white_alpha(45)),
+    );
+    if cap.selected {
+        p.rect_stroke(r.expand(2.0), round + 2.0, Stroke::new(3.0_f32, Color32::from_rgb(0xff, 0xb4, 0x54)));
     }
-    let edge = if cap.selected { ACCENT() } else { Color32::from_white_alpha(if is_light() { 180 } else { 60 }) };
-    p.add(egui::Shape::convex_polygon(top.clone(), face, Stroke::new(if cap.selected { 2.5_f32 } else { 1.0 }, edge)));
-    let c = Pos2::new((top[0].x + top[1].x + top[2].x + top[3].x) / 4.0, (top[0].y + top[2].y) / 2.0);
-    let size = (r.height().min(r.width()) * if cap.main.chars().count() > 4 { 0.2 } else { 0.27 }).clamp(11.0, 34.0);
-    let max_w = r.width() * 0.8;
+    let fg = if !cap.enabled || matches!(cap.tone, Tone::Dim) {
+        Color32::from_rgb(0x80, 0x82, 0x88)
+    } else {
+        led.map_or(Color32::from_rgb(0xec, 0xed, 0xef), |l| l.lerp_to_gamma(white, 0.35))
+    };
+    let c = top.center();
+    let size = (top.height().min(top.width()) * if cap.main.chars().count() > 4 { 0.24 } else { 0.32 }).clamp(10.0, 34.0);
+    let max_w = top.width() * 0.88;
     if cap.sub.is_empty() {
         fit_text(ui, c, cap.main, size, fg, max_w);
     } else {
         fit_text(ui, c - vec2(0.0, size * 0.4), cap.main, size, fg, max_w);
-        fit_text(ui, c + vec2(0.0, size * 0.75), cap.sub, (size * 0.55).max(9.0), fg.linear_multiply(0.75), max_w);
+        fit_text(ui, c + vec2(0.0, size * 0.72), cap.sub, (size * 0.55).max(8.0), fg.linear_multiply(0.75), max_w);
     }
 }

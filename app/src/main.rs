@@ -968,8 +968,8 @@ impl eframe::App for App {
                 ui.horizontal(|ui| {
                     ui.label("Tema");
                     let mut light = self.settings.light_theme;
-                    ui.selectable_value(&mut light, false, "Buzlu Cam (koyu)");
-                    ui.selectable_value(&mut light, true, "Atölye (açık)");
+                    ui.selectable_value(&mut light, false, "Antrasit (koyu)");
+                    ui.selectable_value(&mut light, true, "Gri (açık)");
                     if light != self.settings.light_theme {
                         self.settings.light_theme = light;
                         self.settings.save();
