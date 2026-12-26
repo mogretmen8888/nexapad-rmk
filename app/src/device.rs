@@ -1,0 +1,182 @@
+//! Rynk (USB) baglantisi: ayri is parcaciginda calisir.
+use crate::convert::{from_via_keycode, to_via_keycode};
+use crate::vial::{Action, COLS, LAYERS, ROWS};
+use anyhow::{bail, Result};
+use rmk_types::action::{Action as RAction, KeyAction};
+use rmk_types::keyboard_macros::MacroOp;
+use rynk::{Client, RynkDevice};
+use rynk_usb::UsbDevice;
+use std::time::Duration;
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+
+pub enum Cmd {
+    ReadAll,
+    SetKey { layer: u8, row: u8, col: u8, code: u16 },
+    WriteMacros(Vec<Vec<Action>>),
+    MatrixPoll,
+    TestMode(bool),
+    Vsys,
+    SetLighting(rmk_types::lighting::Lighting),
+}
+
+pub enum Evt {
+    Connected(bool),
+    Log(String),
+    Keymap(Vec<u16>),
+    Macros(Vec<Vec<Action>>),
+    Matrix(Vec<bool>),
+    Vsys(Option<u16>),
+    Firmware(Option<u16>),
+    Lighting(Option<rmk_types::lighting::Lighting>),
+}
+
+type Emit = Box<dyn Fn(Evt)>;
+
+pub fn spawn(evt: std::sync::mpsc::Sender<Evt>, ctx: eframe::egui::Context) -> UnboundedSender<Cmd> {
+    let (tx, mut rx) = unbounded_channel();
+    std::thread::spawn(move || {
+        let emit: Emit = Box::new(move |e| {
+            let _ = evt.send(e);
+            ctx.request_repaint();
+        });
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio");
+        rt.block_on(async {
+            let mut last = String::new();
+            loop {
+                if let Err(e) = session(&mut rx, &emit).await {
+                    let s = format!("{e:#}");
+                    if s != last {
+                        emit(Evt::Log(s.clone()));
+                        last = s;
+                    }
+                }
+                emit(Evt::Connected(false));
+                while rx.try_recv().is_ok() {} // bagli degilken gelen komutlar atilir
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+        });
+    });
+    tx
+}
+
+/// Tek baglanti: surucu biterse (kopma) oturum iptal edilir.
+async fn session(rx: &mut UnboundedReceiver<Cmd>, emit: &Emit) -> Result<()> {
+    let Some(dev) = UsbDevice::discover().await?.into_iter().next() else { return Ok(()) };
+    let (client, mut driver) = dev.connect().await?;
+    let work = async {
+        let caps = client.get_capabilities().await?;
+        if (caps.num_layers as usize, caps.num_rows as usize, caps.num_cols as usize) != (LAYERS, ROWS, COLS) {
+            bail!("bu cihaz Nexapad 5x4 / 4 katman degil");
+        }
+        emit(Evt::Connected(true));
+        read_all(&client, caps.max_macros, emit).await?;
+        while let Some(cmd) = rx.recv().await {
+            if let Err(e) = handle(&client, caps.max_macros, cmd, emit).await {
+                emit(Evt::Log(format!("Hata: {e:#}")));
+                read_all(&client, caps.max_macros, emit).await?; // arayuzu cihazla esitle
+            }
+        }
+        Ok(())
+    };
+    tokio::select! {
+        e = driver.run(&client) => bail!("baglanti koptu: {e}"),
+        r = work => r,
+    }
+}
+
+async fn read_all(c: &Client, macros: u8, emit: &Emit) -> Result<()> {
+    let mut map = Vec::with_capacity(LAYERS * ROWS * COLS);
+    for l in 0..LAYERS as u8 {
+        for r in 0..ROWS as u8 {
+            for k in 0..COLS as u8 {
+                map.push(to_via_keycode(c.get_key(l, r, k).await?));
+            }
+        }
+    }
+    emit(Evt::Keymap(map));
+    emit(Evt::Firmware(c.get_fw_version().await.ok()));
+    emit(Evt::Lighting(c.get_lighting().await.ok()));
+    let mut all = vec![];
+    for i in 0..macros {
+        let mut out: Vec<Action> = vec![];
+        for op in c.get_macro(i).await?.ops() {
+            let code = |a: RAction| to_via_keycode(KeyAction::Single(a)) as u8;
+            match op {
+                MacroOp::Char(ch) => match out.last_mut() {
+                    Some(Action::Text(t)) => t.push(ch as char),
+                    _ => out.push(Action::Text((ch as char).to_string())),
+                },
+                MacroOp::Tap(a) => out.push(Action::Tap(code(a))),
+                MacroOp::Press(a) => out.push(Action::Down(code(a))),
+                MacroOp::Release(a) => out.push(Action::Up(code(a))),
+                MacroOp::Delay(d) => out.push(Action::Delay(d)),
+                MacroOp::PauseForRelease => out.push(Action::Raw(vec![])),
+            }
+        }
+        all.push(out);
+    }
+    emit(Evt::Macros(all));
+    Ok(())
+}
+
+fn action(code: u8) -> Result<RAction> {
+    match from_via_keycode(code as u16) {
+        KeyAction::Single(a) => Ok(a),
+        _ => bail!("makroda desteklenmeyen tus: 0x{code:02X}"),
+    }
+}
+
+async fn handle(c: &Client, macros: u8, cmd: Cmd, emit: &Emit) -> Result<()> {
+    match cmd {
+        Cmd::ReadAll => read_all(c, macros, emit).await?,
+        Cmd::SetKey { layer, row, col, code } => {
+            let a = from_via_keycode(code);
+            if to_via_keycode(a) != code {
+                bail!("bu kod RMK'de desteklenmiyor: 0x{code:04X}");
+            }
+            c.set_key(layer, row, col, a).await?;
+        }
+        Cmd::WriteMacros(list) => {
+            let mut encoded = vec![];
+            for m in list.iter().take(macros as usize) {
+                let mut ops = vec![];
+                for a in m {
+                    match a {
+                        Action::Text(t) if t.is_ascii() => ops.extend(t.bytes().map(MacroOp::Char)),
+                        Action::Text(_) => bail!("makro metni yalnizca ASCII olabilir (Turkce harf yok)"),
+                        Action::Tap(k) => ops.push(MacroOp::Tap(action(*k)?)),
+                        Action::Down(k) => ops.push(MacroOp::Press(action(*k)?)),
+                        Action::Up(k) => ops.push(MacroOp::Release(action(*k)?)),
+                        Action::Delay(d) => ops.push(MacroOp::Delay(*d)),
+                        Action::Raw(r) if r.is_empty() => ops.push(MacroOp::PauseForRelease),
+                        Action::Raw(_) => bail!("raw komutu RMK'de desteklenmiyor"),
+                    }
+                }
+                encoded.push(ops);
+            }
+            for (i, ops) in encoded.iter().enumerate() {
+                c.write_macro(i as u8, ops).await?;
+            }
+            emit(Evt::Log("Makrolar cihaza yazildi".into()));
+            read_all(c, macros, emit).await?;
+        }
+        // eski firmware bu komutu bilmez: sessizce "okunamadi"
+        Cmd::SetLighting(l) => c.set_lighting(l).await?,
+        Cmd::Vsys => {
+            emit(Evt::Vsys(c.get_vsys().await.ok()));
+            if let Ok(l) = c.get_lighting().await {
+                emit(Evt::Lighting(Some(l)));
+            }
+        }
+        // eski firmware bu komutu bilmez (arayuz ayrica uyarir)
+        Cmd::TestMode(on) => {
+            let _ = c.set_test_mode(on).await;
+        }
+        Cmd::MatrixPoll => {
+            let s = c.get_matrix_state().await?;
+            let bit = |i: usize| s.pressed_bitmap.get(i / COLS).map_or(false, |b| b >> (i % COLS) & 1 == 1);
+            emit(Evt::Matrix((0..ROWS * COLS).map(bit).collect()));
+        }
+    }
+    Ok(())
+}

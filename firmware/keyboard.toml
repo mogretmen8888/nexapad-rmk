@@ -1,0 +1,69 @@
+[keyboard]
+name = "Nexapad"
+product_name = "Nexapad"
+manufacturer = "diy"
+vendor_id = 0x6E70
+product_id = 0x4E50
+chip = "rp2040"
+
+[host]
+vial_enabled = false
+rynk_enabled = true
+insecure = true
+
+[matrix]
+row_pins = ["PIN_1", "PIN_2", "PIN_3", "PIN_4", "PIN_5"]
+col_pins = ["PIN_19", "PIN_18", "PIN_17", "PIN_16"]
+
+[layout]
+rows = 5
+cols = 4
+map = """
+(0,0) (0,1) (0,2) (0,3)
+(1,0) (1,1) (1,2) (2,3,@2u_tall)
+(2,0) (2,1) (2,2)
+(3,0) (3,1) (3,2) (4,3,@2u_tall)
+(4,1,@2u) (4,2)
+"""
+
+[keymap]
+layers = 4
+
+[[keymap.layer]]
+keys = """
+LT(1,MediaStop) MediaPlayPause MediaPrevTrack MediaNextTrack
+F19 F20 F21 KpPlus
+F16 F17 F18
+F13 F14 F15 KpEnter
+Kp0 PrintScreen
+"""
+
+[[keymap.layer]]
+keys = """
+_ Macro1 Macro0 No
+No _ _ _
+_ _ _
+_ _ _ _
+_ _
+"""
+
+[[keymap.layer]]
+keys = """
+_ _ _ _
+_ _ _ _
+_ _ _
+_ _ _ _
+_ _
+"""
+
+[[keymap.layer]]
+keys = """
+_ _ _ _
+_ _ _ _
+_ _ _
+_ _ _ _
+_ _
+"""
+
+[storage]
+enabled = true

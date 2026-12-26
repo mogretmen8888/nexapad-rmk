@@ -1,0 +1,436 @@
+diff --git a/rmk-macro/src/codegen/chip/gpio.rs b/rmk-macro/src/codegen/chip/gpio.rs
+index d447be623..31bbfb01b 100644
+--- a/rmk-macro/src/codegen/chip/gpio.rs
++++ b/rmk-macro/src/codegen/chip/gpio.rs
+@@ -76,7 +76,7 @@ pub(crate) fn get_output_pin_type(chip: &ChipModel) -> proc_macro2::TokenStream
+     match chip.series {
+         ChipSeries::Stm32 => quote! {::embassy_stm32::gpio::Output},
+         ChipSeries::Nrf52 => quote! {::embassy_nrf::gpio::Output},
+-        ChipSeries::Rp2040 => quote! {::embassy_rp::gpio::Output},
++        ChipSeries::Rp2040 => quote! {crate::hiz::HiZ},
+         ChipSeries::Esp32 => quote! { ::esp_hal::gpio::Output },
+     }
+ }
+@@ -138,7 +138,7 @@ pub(crate) fn convert_gpio_str_to_output_pin(
+         }
+         ChipSeries::Rp2040 => {
+             quote! {
+-                ::embassy_rp::gpio::Output::new(p.#gpio_ident, ::embassy_rp::gpio::Level::#default_level_ident)
++                crate::hiz::HiZ::new(::embassy_rp::gpio::Flex::new(p.#gpio_ident))
+             }
+         }
+         ChipSeries::Esp32 => {
+diff --git a/rmk-types/src/lib.rs b/rmk-types/src/lib.rs
+index 064fcbf8a..d08677586 100644
+--- a/rmk-types/src/lib.rs
++++ b/rmk-types/src/lib.rs
+@@ -108,3 +108,5 @@ mod tests {
+         }
+     }
+ }
++
++pub mod lighting;
+diff --git a/rmk-types/src/lighting.rs b/rmk-types/src/lighting.rs
+new file mode 100644
+index 000000000..3ffbd3ab6
+--- /dev/null
++++ b/rmk-types/src/lighting.rs
+@@ -0,0 +1,20 @@
++//! Nexapad per-key lighting settings.
++use postcard::experimental::max_size::MaxSize;
++use serde::{Deserialize, Serialize};
++
++pub const LED_COUNT: usize = 17;
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
++#[cfg_attr(feature = "defmt", derive(defmt::Format))]
++pub struct Lighting {
++    pub effect: u8,
++    pub brightness: u8,
++    pub speed: u8,
++    pub color: [u8; 3],
++    /// One colour per LED, in chain order.
++    pub keys: [[u8; 3]; LED_COUNT],
++}
++
++impl Lighting {
++    pub const DEFAULT: Self = Self { effect: 4, brightness: 120, speed: 80, color: [255, 120, 60], keys: [[255, 120, 60]; LED_COUNT] };
++}
+diff --git a/rmk-types/src/protocol/rynk/command.rs b/rmk-types/src/protocol/rynk/command.rs
+index 9fe9e2f30..3e374ff8e 100644
+--- a/rmk-types/src/protocol/rynk/command.rs
++++ b/rmk-types/src/protocol/rynk/command.rs
+@@ -338,6 +338,21 @@ endpoints! {
+     /// Latest HID LED bitmap, sourced from the `LedIndicatorChange` topic snapshot.
+     GetLedIndicator = 0x0807: () => LedIndicator;
+ 
++    /// Nexapad: VSYS voltage in millivolts.
++    GetVsys = 0x08F0: () => u16;
++
++    /// Nexapad: firmware version (110 = 1.1.0).
++    GetFwVersion = 0x08F3: () => u16;
++
++    /// Nexapad: enter or renew (true) / leave (false) matrix test mode.
++    SetTestMode = 0x08F4: bool => ();
++
++    /// Nexapad: lighting settings.
++    GetLighting = 0x08F1: () => crate::lighting::Lighting;
++
++    /// Nexapad: apply and persist lighting settings.
++    SetLighting = 0x08F2: crate::lighting::Lighting => ();
++
+     // 0x09xx is reserved for a relay to answer for itself; nothing needs it yet.
+ }
+ 
+diff --git a/rmk/src/config/via_keycode.rs b/rmk/src/config/via_keycode.rs
+index 6f36b273a..7ed038050 100644
+--- a/rmk/src/config/via_keycode.rs
++++ b/rmk/src/config/via_keycode.rs
+@@ -46,6 +46,22 @@ pub(crate) fn to_via_keycode(key_action: KeyAction) -> u16 {
+             Action::LayerToggle(l) => 0x5260 | l as u16,
+             Action::TriLayerLower => 0x7c77,
+             Action::TriLayerUpper => 0x7c78,
++            Action::Light(rmk_types::action::LightAction::RgbHui) => 0x7823,
++            Action::Light(rmk_types::action::LightAction::RgbHud) => 0x7824,
++            Action::Light(rmk_types::action::LightAction::RgbSai) => 0x7825,
++            Action::Light(rmk_types::action::LightAction::RgbSad) => 0x7826,
++            Action::Light(rmk_types::action::LightAction::RgbModePlain) => 0x782B,
++            Action::Light(rmk_types::action::LightAction::RgbModeBreathe) => 0x782C,
++            Action::Light(rmk_types::action::LightAction::RgbModeRainbow) => 0x782D,
++            Action::Light(rmk_types::action::LightAction::RgbModeSwirl) => 0x782E,
++            Action::Light(rmk_types::action::LightAction::RgbModeSnake) => 0x782F,
++            Action::Light(rmk_types::action::LightAction::RgbTog) => 0x7820,
++            Action::Light(rmk_types::action::LightAction::RgbModeForward) => 0x7821,
++            Action::Light(rmk_types::action::LightAction::RgbModeReverse) => 0x7822,
++            Action::Light(rmk_types::action::LightAction::RgbVai) => 0x7827,
++            Action::Light(rmk_types::action::LightAction::RgbVad) => 0x7828,
++            Action::Light(rmk_types::action::LightAction::RgbSpi) => 0x7829,
++            Action::Light(rmk_types::action::LightAction::RgbSpd) => 0x782A,
+             Action::TriggerMacro(idx) => 0x7700 + (idx as u16),
+             Action::OneShotLayer(l) => {
+                 // One-shot layer
+@@ -216,6 +232,22 @@ pub(crate) fn from_via_keycode(via_keycode: u16) -> KeyAction {
+             KeyAction::No
+         }
+         0x7700..=0x77FF => KeyAction::Single(Action::TriggerMacro(via_keycode as u8)),
++        0x7820 => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbTog)),
++        0x7821 => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbModeForward)),
++        0x7822 => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbModeReverse)),
++        0x7827 => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbVai)),
++        0x7828 => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbVad)),
++        0x7829 => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbSpi)),
++        0x782A => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbSpd)),
++        0x7823 => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbHui)),
++        0x7824 => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbHud)),
++        0x7825 => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbSai)),
++        0x7826 => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbSad)),
++        0x782B => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbModePlain)),
++        0x782C => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbModeBreathe)),
++        0x782D => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbModeRainbow)),
++        0x782E => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbModeSwirl)),
++        0x782F => KeyAction::Single(Action::Light(rmk_types::action::LightAction::RgbModeSnake)),
+         0x7800..=0x783F => {
+             // TODO: backlight and rgb configuration
+             warn!("Backlight and RGB configuration key not supported");
+diff --git a/rmk/src/host/rynk/handlers/status.rs b/rmk/src/host/rynk/handlers/status.rs
+index cb90206e6..a22dd23d4 100644
+--- a/rmk/src/host/rynk/handlers/status.rs
++++ b/rmk/src/host/rynk/handlers/status.rs
+@@ -9,7 +9,7 @@ use rmk_types::protocol::rynk::PeripheralStatus;
+ #[cfg(feature = "split")]
+ use rmk_types::protocol::rynk::command::GetPeripheralStatus;
+ use rmk_types::protocol::rynk::command::{
+-    GetBatteryStatus, GetCurrentLayer, GetLedIndicator, GetMatrixState, GetSleepState, GetWpm,
++    GetBatteryStatus, GetCurrentLayer, GetLedIndicator, GetMatrixState, GetSleepState, GetVsys, GetFwVersion, SetTestMode, GetLighting, SetLighting, GetWpm,
+ };
+ use rmk_types::protocol::rynk::{MATRIX_BITMAP_SIZE, MatrixState, RynkError};
+ 
+@@ -63,6 +63,40 @@ impl Handle<GetSleepState> for RynkService<'_> {
+     }
+ }
+ 
++impl Handle<GetVsys> for RynkService<'_> {
++    async fn handle(&self, _: ()) -> Result<u16, RynkError> {
++        Ok(crate::VSYS_MV.load(core::sync::atomic::Ordering::Relaxed))
++    }
++}
++
++impl Handle<GetFwVersion> for RynkService<'_> {
++    async fn handle(&self, _: ()) -> Result<u16, RynkError> {
++        Ok(120)
++    }
++}
++
++impl Handle<SetTestMode> for RynkService<'_> {
++    async fn handle(&self, on: bool) -> Result<(), RynkError> {
++        crate::set_test_mode(on);
++        Ok(())
++    }
++}
++
++impl Handle<GetLighting> for RynkService<'_> {
++    async fn handle(&self, _: ()) -> Result<rmk_types::lighting::Lighting, RynkError> {
++        Ok(crate::LIGHTING.lock(|c| c.get()))
++    }
++}
++
++impl Handle<SetLighting> for RynkService<'_> {
++    async fn handle(&self, l: rmk_types::lighting::Lighting) -> Result<(), RynkError> {
++        crate::LIGHTING.lock(|c| c.set(l));
++        #[cfg(feature = "storage")]
++        crate::save_lighting(&l).await;
++        Ok(())
++    }
++}
++
+ impl Handle<GetLedIndicator> for RynkService<'_> {
+     async fn handle(&self, _: ()) -> Result<LedIndicator, RynkError> {
+         Ok(self.ctx.led_indicator())
+diff --git a/rmk/src/host/rynk/mod.rs b/rmk/src/host/rynk/mod.rs
+index 2a603eca8..823329032 100644
+--- a/rmk/src/host/rynk/mod.rs
++++ b/rmk/src/host/rynk/mod.rs
+@@ -87,7 +87,7 @@ impl<'a> RynkService<'a> {
+             Cmd::GetVersion => serve::<command::GetVersion, _>(self, msg).await,
+             Cmd::GetCapabilities => serve::<command::GetCapabilities, _>(self, msg).await,
+             Cmd::Reboot => serve::<command::Reboot, _>(self, msg).await,
+-            Cmd::BootloaderJump => serve::<command::BootloaderJump, _>(self, msg).await,
++            Cmd::BootloaderJump => Err(RynkError::UnknownCmd),
+             Cmd::StorageReset => serve::<command::StorageReset, _>(self, msg).await,
+             Cmd::GetLockStatus => serve::<command::GetLockStatus, _>(locker, msg).await,
+             Cmd::UnlockPoll => serve::<command::UnlockPoll, _>(locker, msg).await,
+@@ -137,6 +137,11 @@ impl<'a> RynkService<'a> {
+             Cmd::GetPeripheralStatus => serve::<command::GetPeripheralStatus, _>(self, msg).await,
+             Cmd::GetWpm => serve::<command::GetWpm, _>(self, msg).await,
+             Cmd::GetSleepState => serve::<command::GetSleepState, _>(self, msg).await,
++            Cmd::GetLighting => serve::<command::GetLighting, _>(self, msg).await,
++            Cmd::SetLighting => serve::<command::SetLighting, _>(self, msg).await,
++            Cmd::GetFwVersion => serve::<command::GetFwVersion, _>(self, msg).await,
++            Cmd::SetTestMode => serve::<command::SetTestMode, _>(self, msg).await,
++            Cmd::GetVsys => serve::<command::GetVsys, _>(self, msg).await,
+             Cmd::GetLedIndicator => serve::<command::GetLedIndicator, _>(self, msg).await,
+ 
+             Cmd::GetLayout => serve::<command::GetLayout, _>(self, msg).await,
+diff --git a/rmk/src/keyboard.rs b/rmk/src/keyboard.rs
+index d3ca92351..04b3ae218 100644
+--- a/rmk/src/keyboard.rs
++++ b/rmk/src/keyboard.rs
+@@ -269,6 +269,13 @@ impl<'a> Keyboard<'a> {
+         #[cfg(feature = "host_lock")]
+         self.keymap.update_matrix_state(&event);
+ 
++        // Nexapad: in matrix test mode key presses never reach the keymap.
++        if let KeyboardEventSource::Key(pos) = event.source {
++            if crate::test_mode_blocks(pos.row, pos.col, event.pressed) {
++                return None;
++            }
++        }
++
+         // Report activity for sleep management
+         report_activity();
+ 
+@@ -618,7 +625,11 @@ impl<'a> Keyboard<'a> {
+             Action::OneShotLayer(l) => self.process_action_osl(l, event),
+             Action::OneShotModifier(m) => self.process_action_osm(m, event).await,
+             Action::OneShotKey(_k) => warn!("One-shot key is not supported: {:?}", action),
+-            Action::Light(_light_action) => warn!("Light control is not supported"),
++            Action::Light(a) => {
++                if event.pressed {
++                    crate::light_key(a).await;
++                }
++            }
+             Action::KeyboardControl(c) => self.process_action_keyboard_control(c, event).await,
+             Action::Special(special_key) => warn!("SpecialKey variant not supported: {:?}", special_key),
+             Action::User(id) => self.process_user(id, event).await,
+diff --git a/rmk/src/lib.rs b/rmk/src/lib.rs
+index d7cf21cb5..f10b0d544 100644
+--- a/rmk/src/lib.rs
++++ b/rmk/src/lib.rs
+@@ -219,3 +219,139 @@ pub async fn initialize_keymap_and_storage<
+ 
+     (keymap, storage)
+ }
++
++/// Nexapad: last VSYS reading in millivolts, written by the firmware.
++pub static VSYS_MV: core::sync::atomic::AtomicU16 = core::sync::atomic::AtomicU16::new(0);
++
++/// Nexapad: bit (row * 4 + col) is set while that key is held.
++pub static PRESSED: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
++
++pub use rmk_types::lighting::Lighting;
++
++/// Nexapad: live lighting settings.
++pub static LIGHTING: embassy_sync::blocking_mutex::Mutex<
++    embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
++    core::cell::Cell<Lighting>,
++> = embassy_sync::blocking_mutex::Mutex::new(core::cell::Cell::new(Lighting::DEFAULT));
++
++// User slots hold 16 bytes: slot 0 is the header, slots 1..=4 hold five LED colours each.
++#[cfg(feature = "storage")]
++pub(crate) async fn save_lighting(l: &Lighting) {
++    let [r, g, b] = l.color;
++    let _ = storage::store_user_data(0, &[0x4C, l.effect, l.brightness, l.speed, r, g, b]).await;
++    for (i, part) in l.keys.chunks(5).enumerate() {
++        let _ = storage::store_user_data(i as u8 + 1, part.as_flattened()).await;
++    }
++}
++
++/// Nexapad: restore the stored settings, call once storage is running.
++#[cfg(feature = "storage")]
++pub async fn load_lighting() {
++    let mut l = Lighting::DEFAULT;
++    let Some(h) = storage::read_user_data(0).await else { return };
++    if h.len() != 7 || h[0] != 0x4C {
++        return;
++    }
++    (l.effect, l.brightness, l.speed, l.color) = (h[1], h[2], h[3], [h[4], h[5], h[6]]);
++    for (i, part) in l.keys.chunks_mut(5).enumerate() {
++        if let Some(d) = storage::read_user_data(i as u8 + 1).await {
++            for (k, c) in part.iter_mut().zip(d.chunks_exact(3)) {
++                k.copy_from_slice(c);
++            }
++        }
++    }
++    LIGHTING.lock(|c| c.set(l));
++}
++
++/// Nexapad: lighting keys (RGB_TOG, RGB_MOD, ...).
++pub(crate) async fn light_key(a: rmk_types::action::LightAction) {
++    use core::sync::atomic::{AtomicU8, Ordering};
++    use rmk_types::action::LightAction as A;
++    static LAST: AtomicU8 = AtomicU8::new(1);
++    let mut l = LIGHTING.lock(|c| c.get());
++    // Effects 1..=7; 0 is off and only reached with the toggle key.
++    match a {
++        A::RgbTog if l.effect == 0 => l.effect = LAST.load(Ordering::Relaxed),
++        A::RgbTog => {
++            LAST.store(l.effect, Ordering::Relaxed);
++            l.effect = 0;
++        }
++        A::RgbModeForward => l.effect = l.effect % 7 + 1,
++        A::RgbModeReverse => l.effect = if l.effect <= 1 { 7 } else { l.effect - 1 },
++        A::RgbVai => l.brightness = l.brightness.saturating_add(25),
++        A::RgbVad => l.brightness = l.brightness.saturating_sub(25),
++        A::RgbSpi => l.speed = l.speed.saturating_add(25),
++        A::RgbSpd => l.speed = l.speed.saturating_sub(25),
++        A::RgbHui => l.color = shift_color(l.color, 16, 0),
++        A::RgbHud => l.color = shift_color(l.color, -16, 0),
++        A::RgbSai => l.color = shift_color(l.color, 0, 32),
++        A::RgbSad => l.color = shift_color(l.color, 0, -32),
++        A::RgbModePlain => l.effect = 1,
++        A::RgbModeBreathe => l.effect = 3,
++        A::RgbModeRainbow => l.effect = 4,
++        A::RgbModeSwirl => l.effect = 5,
++        A::RgbModeSnake => l.effect = 7,
++        _ => return,
++    }
++    LIGHTING.lock(|c| c.set(l));
++    #[cfg(feature = "storage")]
++    save_lighting(&l).await;
++}
++
++/// Nexapad: rotate hue (0..1536 per turn) and change saturation (0..255).
++fn shift_color([r, g, b]: [u8; 3], dh: i32, ds: i32) -> [u8; 3] {
++    let (r, g, b) = (r as i32, g as i32, b as i32);
++    let max = r.max(g).max(b);
++    let delta = max - r.min(g).min(b);
++    let h = if delta == 0 {
++        0
++    } else if max == r {
++        (g - b) * 256 / delta
++    } else if max == g {
++        512 + (b - r) * 256 / delta
++    } else {
++        1024 + (r - g) * 256 / delta
++    };
++    let s = if max == 0 { 0 } else { delta * 255 / max };
++    let h = (h + dh).rem_euclid(1536);
++    let s = (s + ds).clamp(0, 255);
++    let low = max - max * s / 255;
++    let up = low + (max - low) * (h % 256) / 256;
++    let down = max - (max - low) * (h % 256) / 256;
++    let (r, g, b) = match h / 256 {
++        0 => (max, up, low),
++        1 => (down, max, low),
++        2 => (low, max, up),
++        3 => (low, down, max),
++        4 => (up, low, max),
++        _ => (max, low, down),
++    };
++    [r as u8, g as u8, b as u8]
++}
++
++/// Nexapad: matrix test mode ends at this uptime (ms) unless the host renews it.
++static TEST_UNTIL: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
++static BLOCKED: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
++
++pub(crate) fn set_test_mode(on: bool) {
++    let until = if on { embassy_time::Instant::now().as_millis() as u32 + 1500 } else { 0 };
++    TEST_UNTIL.store(until, core::sync::atomic::Ordering::Relaxed);
++}
++
++/// A press made in test mode is dropped, and so is its release, whenever it comes.
++/// Releases of keys pressed before the test still go through, so nothing sticks.
++pub(crate) fn test_mode_blocks(row: u8, col: u8, pressed: bool) -> bool {
++    use core::sync::atomic::Ordering::Relaxed;
++    let bit = 1u32 << ((row as u32 * 4 + col as u32) & 31);
++    let blocked = BLOCKED.load(Relaxed);
++    if pressed {
++        let testing = (embassy_time::Instant::now().as_millis() as u32) < TEST_UNTIL.load(Relaxed);
++        if testing {
++            BLOCKED.store(blocked | bit, Relaxed);
++        }
++        testing
++    } else {
++        BLOCKED.store(blocked & !bit, Relaxed);
++        blocked & bit != 0
++    }
++}
+diff --git a/rmk/src/matrix.rs b/rmk/src/matrix.rs
+index 3e8626abf..186bfa07c 100644
+--- a/rmk/src/matrix.rs
++++ b/rmk/src/matrix.rs
+@@ -314,6 +314,11 @@ where
+                         if let Some(out_pin) = self.get_output_pins_mut().get_mut(out_idx) {
+                             out_pin.set_low().ok();
+                         }
++                        // Nexapad: LED "basinca parla" efekti icin (tek yazar)
++                        let bit = 1u32 << (((row_idx + ROW_OFFSET) * 4 + col_idx + COL_OFFSET) & 31);
++                        let now = crate::PRESSED.load(core::sync::atomic::Ordering::Relaxed);
++                        let next = if self.key_states[col_idx][row_idx].pressed { now | bit } else { now & !bit };
++                        crate::PRESSED.store(next, core::sync::atomic::Ordering::Relaxed);
+                         return KeyboardEvent::key(
+                             (row_idx + ROW_OFFSET) as u8,
+                             (col_idx + COL_OFFSET) as u8,
+diff --git a/rynk/src/api.rs b/rynk/src/api.rs
+index af0852757..3142a8a90 100644
+--- a/rynk/src/api.rs
++++ b/rynk/src/api.rs
+@@ -363,6 +363,27 @@ impl Client {
+     }
+ 
+     /// Read the host LED indicator state (caps/num/scroll lock, etc.).
++    pub async fn get_lighting(&self) -> Result<rmk_types::lighting::Lighting, RynkHostError> {
++        self.request::<command::GetLighting>(&()).await
++    }
++
++    pub async fn set_lighting(&self, l: rmk_types::lighting::Lighting) -> Result<(), RynkHostError> {
++        self.request::<command::SetLighting>(&l).await
++    }
++
++    pub async fn set_test_mode(&self, on: bool) -> Result<(), RynkHostError> {
++        self.request::<command::SetTestMode>(&on).await
++    }
++
++    pub async fn get_fw_version(&self) -> Result<u16, RynkHostError> {
++        self.request::<command::GetFwVersion>(&()).await
++    }
++
++    /// Nexapad: VSYS in millivolts.
++    pub async fn get_vsys(&self) -> Result<u16, RynkHostError> {
++        self.request::<command::GetVsys>(&()).await
++    }
++
+     pub async fn get_led_indicator(&self) -> Result<LedIndicator, RynkHostError> {
+         self.request::<command::GetLedIndicator>(&()).await
+     }
