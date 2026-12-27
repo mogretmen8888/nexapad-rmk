@@ -133,7 +133,7 @@ index 6f36b273a..7ed038050 100644
              // TODO: backlight and rgb configuration
              warn!("Backlight and RGB configuration key not supported");
 diff --git a/rmk/src/host/rynk/handlers/status.rs b/rmk/src/host/rynk/handlers/status.rs
-index cb90206e6..a22dd23d4 100644
+index cb90206e6..c03c7477c 100644
 --- a/rmk/src/host/rynk/handlers/status.rs
 +++ b/rmk/src/host/rynk/handlers/status.rs
 @@ -9,7 +9,7 @@ use rmk_types::protocol::rynk::PeripheralStatus;
@@ -157,7 +157,7 @@ index cb90206e6..a22dd23d4 100644
 +
 +impl Handle<GetFwVersion> for RynkService<'_> {
 +    async fn handle(&self, _: ()) -> Result<u16, RynkError> {
-+        Ok(120)
++        Ok(130)
 +    }
 +}
 +
@@ -187,18 +187,9 @@ index cb90206e6..a22dd23d4 100644
      async fn handle(&self, _: ()) -> Result<LedIndicator, RynkError> {
          Ok(self.ctx.led_indicator())
 diff --git a/rmk/src/host/rynk/mod.rs b/rmk/src/host/rynk/mod.rs
-index 2a603eca8..823329032 100644
+index 2a603eca8..226d3a107 100644
 --- a/rmk/src/host/rynk/mod.rs
 +++ b/rmk/src/host/rynk/mod.rs
-@@ -87,7 +87,7 @@ impl<'a> RynkService<'a> {
-             Cmd::GetVersion => serve::<command::GetVersion, _>(self, msg).await,
-             Cmd::GetCapabilities => serve::<command::GetCapabilities, _>(self, msg).await,
-             Cmd::Reboot => serve::<command::Reboot, _>(self, msg).await,
--            Cmd::BootloaderJump => serve::<command::BootloaderJump, _>(self, msg).await,
-+            Cmd::BootloaderJump => Err(RynkError::UnknownCmd),
-             Cmd::StorageReset => serve::<command::StorageReset, _>(self, msg).await,
-             Cmd::GetLockStatus => serve::<command::GetLockStatus, _>(locker, msg).await,
-             Cmd::UnlockPoll => serve::<command::UnlockPoll, _>(locker, msg).await,
 @@ -137,6 +137,11 @@ impl<'a> RynkService<'a> {
              Cmd::GetPeripheralStatus => serve::<command::GetPeripheralStatus, _>(self, msg).await,
              Cmd::GetWpm => serve::<command::GetWpm, _>(self, msg).await,

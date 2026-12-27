@@ -9,7 +9,10 @@ use rynk_usb::UsbDevice;
 use std::time::Duration;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
+pub static FIRMWARE: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+
 pub enum Cmd {
+    Bootloader,
     ReadAll,
     SetKey { layer: u8, row: u8, col: u8, code: u16 },
     WriteMacros(Vec<Vec<Action>>),
@@ -50,6 +53,7 @@ pub fn spawn(evt: std::sync::mpsc::Sender<Evt>, ctx: eframe::egui::Context) -> U
                         last = s;
                     }
                 }
+                FIRMWARE.store(0, std::sync::atomic::Ordering::SeqCst);
                 emit(Evt::Connected(false));
                 while rx.try_recv().is_ok() {} // bagli degilken gelen komutlar atilir
                 tokio::time::sleep(Duration::from_secs(1)).await;
@@ -94,7 +98,9 @@ async fn read_all(c: &Client, macros: u8, emit: &Emit) -> Result<()> {
         }
     }
     emit(Evt::Keymap(map));
-    emit(Evt::Firmware(c.get_fw_version().await.ok()));
+    let fw = c.get_fw_version().await.ok();
+    FIRMWARE.store(fw.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
+    emit(Evt::Firmware(fw));
     emit(Evt::Lighting(c.get_lighting().await.ok()));
     let mut all = vec![];
     for i in 0..macros {
@@ -128,6 +134,10 @@ fn action(code: u8) -> Result<RAction> {
 
 async fn handle(c: &Client, macros: u8, cmd: Cmd, emit: &Emit) -> Result<()> {
     match cmd {
+        // pad hemen yeniden basladigi icin yanit gelmeyebilir
+        Cmd::Bootloader => {
+            let _ = c.bootloader_jump().await;
+        }
         Cmd::ReadAll => read_all(c, macros, emit).await?,
         Cmd::SetKey { layer, row, col, code } => {
             let a = from_via_keycode(code);

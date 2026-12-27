@@ -185,25 +185,51 @@ impl App {
         ui::card().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(concat!("Sürüm ", env!("CARGO_PKG_VERSION")));
+            let fw = device::FIRMWARE.load(Ordering::SeqCst);
+            ui.label(match (self.connected, fw) {
+                (false, _) => "Nexapad firmware sürümü: Cihaz bağlı değil".to_string(),
+                (true, 0) => "Nexapad firmware sürümü: Sürüm okunamadı".to_string(),
+                (true, v) => format!("Nexapad firmware sürümü: {}", update::text(v)),
+            });
             let ctx = ui.ctx().clone();
             match self.updater.state() {
                 State::Idle => {}
                 State::Checking => {
                     ui.label(ui::muted("Denetleniyor…"));
                 }
-                State::UpToDate => {
-                    ui.label(ui::muted("Uygulama güncel"));
-                }
-                State::Available { version, .. } => {
-                    if ui::primary_button(ui, &format!("Güncelle ({version})"), true).clicked() {
-                        self.updater.install(&ctx);
+                State::Checked(l) => {
+                    if let Some(f) = &l.firmware {
+                        ui.label(ui::muted(&format!("Son sürümdeki firmware: {}", f.version)));
+                        let target = update::code(&f.version).unwrap_or(0);
+                        if !self.connected {
+                            ui.label(ui::muted("Firmware'i denetlemek için pad'i bağla"));
+                        } else if fw < update::MIN_AUTO && fw < target {
+                            ui.colored_label(ui::WARN(), format!("Bu pad firmware'i uygulamadan güncellenemez. {} UF2'yi bir kez BOOTSEL ile elle yükle.", f.version));
+                        }
+                    }
+                    let due = update::firmware_due(&l).is_some();
+                    if l.app.is_some() || due {
+                        let what = match (&l.app, due) {
+                            (Some(_), true) => "Uygulamayı ve pad firmware'ini güncelle",
+                            (Some(_), false) => "Uygulamayı güncelle",
+                            _ => "Pad firmware'ini güncelle",
+                        };
+                        if ui::primary_button(ui, what, true).clicked() {
+                            self.start_update(&ctx);
+                        }
+                    } else {
+                        ui.label(ui::muted("Uygulama güncel"));
                     }
                 }
-                State::Downloading => {
-                    ui.label(ui::muted("İndiriliyor…"));
+                State::Working(t) => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(t);
+                    });
                 }
-                State::Installed => {
-                    if ui::primary_button(ui, "Yeniden başlat", true).clicked() {
+                State::Done { message, restart } => {
+                    ui.colored_label(ui::OK(), message);
+                    if restart && ui::primary_button(ui, "Yeniden başlat", true).clicked() {
                         match std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--guncellendi").spawn()) {
                             Ok(_) => self.quit_app(&ctx),
                             Err(e) => self.log.push(format!("Yeniden başlatılamadı: {e}")),
@@ -214,10 +240,24 @@ impl App {
                     ui.colored_label(ui::ERR(), e);
                 }
             }
-            if !matches!(self.updater.state(), State::Installed) && ui.button("Güncellemeleri denetle").clicked() {
+            if !matches!(self.updater.state(), State::Working(_) | State::Done { restart: true, .. }) && ui.button("Güncellemeleri denetle").clicked() {
                 self.updater.check(&ctx);
             }
         });
+    }
+
+    /// Firmware yazilacaksa once tuslar ve makrolar yedeklenir.
+    fn start_update(&mut self, ctx: &egui::Context) {
+        if let update::State::Checked(l) = self.updater.state() {
+            if update::firmware_due(&l).is_some() {
+                let p = backup_path();
+                if p.exists() {
+                    let _ = std::fs::copy(&p, p.with_extension("onceki.json"));
+                }
+                self.save_backup();
+            }
+            self.updater.install(ctx, self.cmd.clone());
+        }
     }
 
     fn assign(&mut self, code: u16) {
@@ -291,7 +331,7 @@ impl App {
         while let Ok(e) = self.evt.try_recv() {
             match e {
                 Evt::Vsys(v) => self.vsys = v,
-                Evt::Firmware(v) => self.old_firmware = v != Some(120),
+                Evt::Firmware(v) => self.old_firmware = v.map_or(true, |v| v < update::MIN_AUTO),
                 // kullanici su an ayarliyorsa uzerine yazma
                 Evt::Lighting(l) => {
                     if self.light_dirty.is_none() {
@@ -336,14 +376,14 @@ impl App {
                 let full = ui.max_rect();
                 ui.painter().text(full.left_center(), Align2::LEFT_CENTER, concat!("NEXAPAD RMK ", env!("CARGO_PKG_VERSION")), ui::medium(15.0), ui::ACCENT());
                 if self.connected && self.old_firmware {
-                    ui.painter().text(full.left_center() + vec2(190.0, 0.0), Align2::LEFT_CENTER, "PAD FIRMWARE'İ ESKİ: 1.2.0 UF2 yükle", ui::medium(13.0), ui::ERR());
+                    ui.painter().text(full.left_center() + vec2(190.0, 0.0), Align2::LEFT_CENTER, "PAD FIRMWARE'İ ESKİ: 1.3.0 UF2 yükle", ui::medium(13.0), ui::ERR());
                 }
-                if matches!(self.updater.state(), update::State::Available { .. }) && !(self.connected && self.old_firmware) {
+                if matches!(self.updater.state(), update::State::Checked(ref l) if l.app.is_some() || update::firmware_due(l).is_some()) && !(self.connected && self.old_firmware) {
                     let x = 190.0;
                     let r = Rect::from_min_size(full.left_center() + vec2(x, -13.0), vec2(90.0, 26.0));
                     if ui.put(r, egui::Button::new("Güncelle")).clicked() {
                         self.tab = Tab::Settings;
-                        self.updater.install(ui.ctx());
+                        self.start_update(&ui.ctx().clone());
                     }
                 }
                 let mut state = if self.connected { "Bağlı".to_string() } else { "Cihaz aranıyor…".to_string() };
@@ -834,7 +874,7 @@ impl App {
         });
         ui.label(RichText::new("Parlayan tuş: şu an basılı • Kehribar yazı: daha önce basıldı").color(ui::TEXT_DIM()));
         if self.old_firmware {
-            ui.colored_label(ui::ERR(), "Pad firmware'i eski: tuşlar bilgisayara gitmeye devam eder. 1.2.0 UF2 yükle.");
+            ui.colored_label(ui::ERR(), "Pad firmware'i eski: tuşlar bilgisayara gitmeye devam eder. 1.3.0 UF2 yükle.");
         }
         let pressed: Vec<String> = (0..vial::ROWS * vial::COLS)
             .filter(|&i| self.matrix[i])

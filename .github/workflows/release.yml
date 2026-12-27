@@ -22,6 +22,6 @@ jobs:
           cp dagitim/* dist/
           cp app/assets/nexapad.ico app/target/x86_64-pc-windows-gnu/release/nexapad-rmk.exe dist/
           (cd dist && zip -r "../nexapad-rmk-$v.zip" .)
-          gh release create "$GITHUB_REF_NAME" "nexapad-rmk-$v.zip" dist/nexapad-rmk.exe dist/*.uf2 --title "Nexapad RMK $v" --notes-file DEGISIKLIK.txt --latest
+          gh release create "$GITHUB_REF_NAME" "nexapad-rmk-$v.zip" dist/nexapad-rmk.exe dist/*.uf2 dist/firmware.json --title "Nexapad RMK $v" --notes-file DEGISIKLIK.txt --latest
         env:
           GH_TOKEN: ${{ github.token }}
