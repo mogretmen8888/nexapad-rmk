@@ -33,6 +33,13 @@ Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad
 
 ## Sürüm hakkında
 
+### v1.12.0
+
+- Ana menü sola alındı; Macros ve Lighting açılınca pad yana kayıyor.
+- Lighting, Ayarlar ve Makro ekranları yeni tasarıma göre düzenlendi.
+- Pad üzerinden fırlayan çizgiler düzeltildi.
+- Firmware değişmedi.
+
 ### v1.11.0
 
 - Makro ekranı: üstte M0, M1… sekmeleri, altında düzenlenebilir adım kartları.
@@ -94,7 +101,7 @@ cd firmware
 cargo build --release
 ```
 
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.11.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
+Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.12.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
 
 ## Donanım
 

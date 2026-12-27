@@ -1,4 +1,4 @@
-- Makro ekranı: üstte M0, M1… sekmeleri, altında düzenlenebilir adım kartları.
-- Tuş listeleri sıklaştırıldı; açıklama tuşun üstüne gelince görünüyor.
-- Tuşlara yaylı basılma efekti eklendi, uzun tuş adları alt satıra geçiyor.
+- Ana menü sola alındı; Macros ve Lighting açılınca pad yana kayıyor.
+- Lighting, Ayarlar ve Makro ekranları yeni tasarıma göre düzenlendi.
+- Pad üzerinden fırlayan çizgiler düzeltildi.
 - Firmware değişmedi.

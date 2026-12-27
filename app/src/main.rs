@@ -84,6 +84,7 @@ struct App {
     b_layer: usize,
     macro_text: Vec<String>,
     macro_sel: usize,
+    side_tab: Tab,
     macro_err: Option<String>,
     matrix: Vec<bool>,
     seen: Vec<bool>,
@@ -157,6 +158,7 @@ impl App {
             b_layer: 0,
             macro_text: vec![],
             macro_sel: 0,
+            side_tab: Tab::Light,
             macro_err: None,
             matrix: vec![false; vial::ROWS * vial::COLS],
             seen: vec![false; vial::ROWS * vial::COLS],
@@ -429,38 +431,121 @@ impl App {
             });
     }
 
-    /// Alt bolum: solda alt menu, saginda secili sayfa
+    /// Sol serit + pad + alt sayfa; Macros ve Lighting'de pad saga kayar, kart soldan gelir
     fn configure_panel(&mut self, ctx: &egui::Context) {
-        let screen = ctx.screen_rect();
-        let unit = ((screen.width() - 24.0) / 4.0).min(screen.height() * 0.58 / 5.0);
-        let h = (screen.height() - 56.0 - (5.0 * unit + 60.0)).clamp(220.0, (screen.height() * 0.55).max(220.0));
-        egui::TopBottomPanel::bottom("configure")
-            .resizable(true)
-            .default_height(h)
-            .height_range(170.0..=(screen.height() - 290.0).max(180.0))
-            .frame(Frame::none().fill(ui::BG()))
+        egui::SidePanel::left("rail")
+            .exact_width(100.0)
+            .resizable(false)
+            .frame(Frame::none().fill(ui::BG()).inner_margin(Margin::symmetric(10.0, 12.0)))
             .show(ctx, |ui| {
-                ui.set_min_height(ui.available_height());
-                egui::SidePanel::left("submenu")
-                    .exact_width(150.0)
-                    .resizable(false)
-                    .frame(Frame::none().fill(ui::BG()).inner_margin(Margin::symmetric(8.0, 12.0)))
-                    .show_inside(ui, |ui| {
-                        for (tab, name) in [(Tab::Keymap, "Keymap"), (Tab::Macros, "Macros"), (Tab::Light, "Lighting"), (Tab::Save, "Save + Load")] {
-                            if ui::menu_row(ui, name, self.tab == tab).clicked() {
-                                self.tab = tab;
+                for (n, (tab, name)) in [(Tab::Keymap, "Keymap"), (Tab::Macros, "Macros"), (Tab::Light, "Lighting"), (Tab::Save, "Save + Load")].into_iter().enumerate() {
+                    let (r, resp) = ui.allocate_exact_size(vec2(80.0, 76.0), Sense::click());
+                    let hot = ui.ctx().animate_bool_with_time(resp.id, resp.hovered() || self.tab == tab, 0.15);
+                    ui.painter().rect_filled(r, 14.0, ui::SURFACE_HI().gamma_multiply(if self.tab == tab { 1.0 } else { hot * 0.5 }));
+                    rail_icon(ui.painter(), r.center() - vec2(0.0, 11.0), n, ui::TEXT());
+                    ui.painter().text(r.center() + vec2(0.0, 22.0), Align2::CENTER_CENTER, name, egui::FontId::proportional(12.0), ui::TEXT());
+                    if resp.clicked() {
+                        self.tab = tab;
+                    }
+                }
+            });
+        let side = matches!(self.tab, Tab::Macros | Tab::Light);
+        let t = ctx.animate_bool_with_time(egui::Id::new("side"), side, 0.34);
+        let t = t * t * (3.0 - 2.0 * t);
+        if side {
+            self.side_tab = self.tab;
+        }
+        egui::CentralPanel::default().frame(Frame::none().fill(ui::BG())).show(ctx, |ui| {
+            let all = ui.max_rect();
+            let (w, h) = (all.width(), all.height());
+            let card = Frame::none().fill(ui::PANEL()).rounding(18.0).inner_margin(Margin::same(14.0));
+            let at = |x: f32, y: f32, w2: f32, h2: f32| Rect::from_min_size(all.min + vec2(x, y), vec2(w2, h2));
+            let top_h = (h * 0.56).max(260.0);
+            let sheet = at(28.0, top_h + t * (h - top_h), w - 56.0, h - top_h - 16.0);
+            // pad: ortada, yan modda sagda
+            let a = at(280.0, 8.0, (w - 560.0).max(240.0), top_h - 16.0);
+            let b = at(w * 0.63, 16.0, w * 0.35, h * 0.60);
+            let pad = Rect::from_min_max(a.min.lerp(b.min, t), a.max.lerp(b.max, t));
+            ui.allocate_new_ui(egui::UiBuilder::new().max_rect(pad), |ui| self.draw_keyboard(ui, 8.0));
+            if t < 1.0 {
+                ui.allocate_new_ui(egui::UiBuilder::new().max_rect(at(24.0, 24.0, 240.0, top_h - 32.0)), |ui| {
+                    ui.set_opacity(1.0 - t);
+                    card.show(ui, |ui| {
+                        ui.set_width(212.0);
+                        ui.label(ui::muted("Katmanlar"));
+                        for l in 0..LAYERS {
+                            if ui::menu_row(ui, &format!("Katman {l}"), self.layer == l).clicked() {
+                                self.layer = l;
                             }
                         }
                     });
-                egui::CentralPanel::default()
-                    .frame(Frame::none().fill(ui::PANEL()).inner_margin(Margin::same(12.0)))
-                    .show_inside(ui, |ui| match self.tab {
-                        Tab::Macros => self.macros_view(ui),
+                });
+                ui.allocate_new_ui(egui::UiBuilder::new().max_rect(at(w - 264.0, 24.0, 240.0, top_h - 32.0)), |ui| {
+                    ui.set_opacity(1.0 - t);
+                    card.show(ui, |ui| {
+                        ui.set_width(212.0);
+                        ui.label(ui::muted("Seçili tuş"));
+                        match self.sel {
+                            Some((r, c)) => {
+                                let (name, sub) = self.legend_of(self.keymap[idx(self.layer, r, c)]);
+                                ui.label(RichText::new(name).font(ui::medium(34.0)));
+                                ui.label(sub);
+                            }
+                            None => {
+                                ui.label("Bir tuşa tıkla");
+                            }
+                        }
+                    });
+                });
+                ui.allocate_new_ui(egui::UiBuilder::new().max_rect(sheet), |ui| {
+                    ui.set_opacity(1.0 - t);
+                    ui.painter().rect_filled(sheet, 22.0, ui::PANEL());
+                    ui.set_clip_rect(sheet.intersect(all));
+                    let inner = sheet.shrink(12.0);
+                    ui.allocate_new_ui(egui::UiBuilder::new().max_rect(inner), |ui| match self.tab {
                         Tab::Save => self.save_view(ui),
-                        Tab::Light => self.light_view(ui),
                         _ => self.picker_panel(ui),
                     });
-            });
+                });
+            }
+            if t > 0.0 {
+                let big = at(28.0 - 140.0 * (1.0 - t), 16.0, w * 0.63 - 44.0, h - 32.0);
+                ui.painter().rect_filled(big, 26.0, ui::PANEL().gamma_multiply(t));
+                ui.allocate_new_ui(egui::UiBuilder::new().max_rect(big.shrink(32.0)), |ui| {
+                    ui.set_opacity(t);
+                    ui.set_clip_rect(big.intersect(all));
+                    match self.side_tab {
+                        Tab::Light => self.light_view(ui),
+                        _ => self.macros_view(ui),
+                    }
+                });
+                if self.side_tab == Tab::Light {
+                    let low = at(w * 0.63, h * 0.64 + 60.0 * (1.0 - t), w * 0.37 - 28.0, h * 0.36 - 16.0);
+                    ui.painter().rect_filled(low, 26.0, ui::PANEL().gamma_multiply(t));
+                    ui.allocate_new_ui(egui::UiBuilder::new().max_rect(low.shrink(28.0)), |ui| {
+                        ui.set_opacity(t);
+                        self.light_sliders(ui);
+                    });
+                }
+            }
+        });
+    }
+
+    fn light_sliders(&mut self, ui: &mut egui::Ui) {
+        let Some(mut l) = self.light else { return };
+        let before = l;
+        big_slider(ui, "Parlaklık", &mut l.brightness);
+        ui.add_space(18.0);
+        big_slider(ui, "Animasyon hızı", &mut l.speed);
+        ui.add_space(18.0);
+        if ui.add_sized(vec2(ui.available_width(), 40.0), egui::Button::new("Genel rengi tüm tuşlara uygula").rounding(20.0)).clicked() {
+            l.keys = [l.color; rmk_types::lighting::LED_COUNT];
+            l.effect = 2;
+        }
+        if l != before {
+            self.light = Some(l);
+            self.light_dirty = Some(Instant::now());
+        }
     }
 
     fn light_view(&mut self, ui: &mut egui::Ui) {
@@ -470,20 +555,21 @@ impl App {
         };
         let before = l;
         let key = self.sel.and_then(|(r, c)| led_index(r, c));
+        let size = (ui.available_width() - 290.0).min(ui.available_height() - 60.0).clamp(180.0, 520.0);
         ui.horizontal_top(|ui| {
-            // sol: sabit renk carki
             ui.vertical(|ui| {
-                ui.set_width(210.0);
+                ui.set_width(size);
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut self.wheel_key, false, "Genel renk");
                     ui.selectable_value(&mut self.wheel_key, true, "Seçili tuş");
                 });
+                ui.add_space(12.0);
                 match (self.wheel_key, key) {
                     (false, _) => {
-                        color_wheel(ui, &mut l.color);
+                        color_wheel(ui, &mut l.color, size);
                     }
                     (true, Some(n)) => {
-                        if color_wheel(ui, &mut l.keys[n]) {
+                        if color_wheel(ui, &mut l.keys[n], size) {
                             l.effect = 2;
                         }
                     }
@@ -492,18 +578,13 @@ impl App {
                     }
                 }
             });
-            ui.add_space(16.0);
+            ui.add_space(40.0);
             ui.vertical(|ui| {
-                ui.horizontal_wrapped(|ui| {
-                    for (i, n) in ["Kapalı", "Tek renk", "Tuş başına", "Nefes", "Gökkuşağı", "Renk döngüsü", "Basınca parla", "Yılan"].iter().enumerate() {
-                        ui.selectable_value(&mut l.effect, i as u8, *n);
+                for (i, n) in ["Kapalı", "Tek renk", "Tuş başına", "Nefes", "Gökkuşağı", "Renk döngüsü", "Basınca parla", "Yılan"].iter().enumerate() {
+                    let b = egui::Button::new(*n).selected(l.effect == i as u8).min_size(vec2(220.0, 46.0)).rounding(12.0);
+                    if ui.add(b).clicked() {
+                        l.effect = i as u8;
                     }
-                });
-                ui.add(egui::Slider::new(&mut l.brightness, 0..=255).text("Parlaklık"));
-                ui.add(egui::Slider::new(&mut l.speed, 0..=255).text("Animasyon hızı"));
-                if ui.button("Genel rengi tüm tuşlara uygula").clicked() {
-                    l.keys = [l.color; rmk_types::lighting::LED_COUNT];
-                    l.effect = 2;
                 }
             });
         });
@@ -890,6 +971,9 @@ impl App {
             if ui::primary_button(ui, "Cihaza yaz", self.connected).clicked() {
                 self.write_macros();
             }
+            if ui.add_enabled(self.sel.is_some(), egui::Button::new("Seçili tuşa ata")).clicked() {
+                self.assign(0x7700 + i as u16);
+            }
             if ui.button("Cihazdan yeniden oku").clicked() {
                 let _ = self.cmd.send(Cmd::ReadAll);
             }
@@ -1050,11 +1134,16 @@ impl eframe::App for App {
         }
         if matches!(self.tab, Tab::Keymap | Tab::Macros | Tab::Save | Tab::Light) {
             self.configure_panel(ctx);
+            return;
         }
 
-        egui::CentralPanel::default().frame(Frame::none().fill(ui::PANEL()).inner_margin(Margin::same(24.0))).show(ctx, |ui| match self.tab {
-            Tab::Keymap => self.keymap_view(ui),
-            Tab::Macros | Tab::Save | Tab::Light => self.keymap_view(ui),
+        egui::CentralPanel::default().frame(Frame::none().fill(ui::BG()).inner_margin(Margin::same(24.0))).show(ctx, |ui| {
+        // Pluginler ve Ayarlar ortada dar bir sutunda
+        let mut area = ui.max_rect();
+        if self.tab != Tab::Matrix {
+            area = Rect::from_center_size(area.center(), vec2(area.width().min(760.0), area.height()));
+        }
+        ui.allocate_new_ui(egui::UiBuilder::new().max_rect(area), |ui| match self.tab {
             Tab::Matrix => self.matrix_view(ui),
             Tab::Plugins => {
                 ui.heading("Pluginler");
@@ -1131,37 +1220,34 @@ impl eframe::App for App {
             }
             Tab::Settings => {
                 ui.heading("Ayarlar");
+                ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    ui.label("Tema");
-                    let mut light = self.settings.light_theme;
-                    ui.selectable_value(&mut light, false, "Antrasit (koyu)");
-                    ui.selectable_value(&mut light, true, "Gri (açık)");
-                    if light != self.settings.light_theme {
-                        self.settings.light_theme = light;
-                        self.settings.save();
-                        ui::set_light(light);
-                        ui::apply(ui.ctx());
-                    }
-                });
-                ui::card().show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    let mut a = self.autostart;
-                    if ui.checkbox(&mut a, "Windows ile birlikte başlat (sistem tepsisinde gizli açılır)").changed() {
-                        match settings::set_autostart(a) {
-                            Ok(()) => self.autostart = a,
-                            Err(e) => self.log.push(format!("Başlangıç ayarı yazılamadı: {e}")),
+                    let w = (ui.available_width() - 10.0) / 2.0;
+                    for (light, name) in [(false, "Antrasit (koyu)"), (true, "Gri (açık)")] {
+                        let btn = egui::Button::new(name).selected(self.settings.light_theme == light).rounding(14.0);
+                        if ui.add_sized(vec2(w, 56.0), btn).clicked() {
+                            self.settings.light_theme = light;
+                            self.settings.save();
+                            ui::set_light(light);
+                            ui::apply(ui.ctx());
                         }
                     }
-                    if ui
-                        .checkbox(&mut self.settings.close_to_tray, "Pencereyi kapatınca uygulama sistem tepsisinde çalışmaya devam etsin")
-                        .changed()
-                    {
-                        self.settings.save();
-                    }
-                    if self.tray.is_none() {
-                        ui.colored_label(ui::ERR(), "Sistem tepsisi ikonu oluşturulamadı; pencere kapatılınca uygulama kapanır.");
-                    }
                 });
+                ui.add_space(12.0);
+                let mut a = self.autostart;
+                if switch_row(ui, "Windows ile birlikte başlat", "Sistem tepsisinde gizli açılır", &mut a) {
+                    match settings::set_autostart(a) {
+                        Ok(()) => self.autostart = a,
+                        Err(e) => self.log.push(format!("Başlangıç ayarı yazılamadı: {e}")),
+                    }
+                }
+                ui.add_space(8.0);
+                if switch_row(ui, "Kapatınca tepside çalışsın", "Pencere kapansa da uygulama açık kalır", &mut self.settings.close_to_tray) {
+                    self.settings.save();
+                }
+                if self.tray.is_none() {
+                    ui.colored_label(ui::ERR(), "Sistem tepsisi ikonu oluşturulamadı; pencere kapatılınca uygulama kapanır.");
+                }
                 ui.add_space(12.0);
                 self.update_card(ui);
                 ui.add_space(12.0);
@@ -1173,6 +1259,8 @@ impl eframe::App for App {
                     });
                 });
             }
+            _ => {}
+        });
         });
 
 
@@ -1183,6 +1271,68 @@ const IPC_ADDR: &str = "127.0.0.1:47932";
 
 /// Uygulamaya gomulu baslangic profili: M0 = "naber" yaz + Enter, M1 = F22 + Win+L
 /// Tusun LED zincirindeki sirasi
+fn switch_row(ui: &mut egui::Ui, title: &str, hint: &str, on: &mut bool) -> bool {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 68.0), Sense::click());
+    if resp.clicked() {
+        *on = !*on;
+    }
+    let t = ui.ctx().animate_bool_with_time(resp.id, *on, 0.15);
+    let p = ui.painter();
+    p.rect_filled(r, 14.0, ui::PANEL());
+    p.text(r.left_center() + vec2(20.0, -10.0), Align2::LEFT_CENTER, title, ui::medium(16.0), ui::TEXT());
+    p.text(r.left_center() + vec2(20.0, 13.0), Align2::LEFT_CENTER, hint, egui::FontId::proportional(13.0), ui::MUTED());
+    let track = Rect::from_center_size(r.right_center() - vec2(44.0, 0.0), vec2(46.0, 26.0));
+    p.rect_filled(track, 13.0, ui::HAIRLINE().lerp_to_gamma(Color32::from_rgb(0x79, 0xb5, 0x86), t));
+    p.circle_filled(track.left_center() + vec2(13.0 + 20.0 * t, 0.0), 11.0, Color32::WHITE);
+    resp.clicked()
+}
+
+fn big_slider(ui: &mut egui::Ui, name: &str, v: &mut u8) {
+    ui.label(format!("{name}   {v}"));
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click_and_drag());
+    if let Some(pos) = resp.interact_pointer_pos() {
+        *v = (((pos.x - r.left()) / r.width()).clamp(0.0, 1.0) * 255.0).round() as u8;
+    }
+    ui.painter().rect_filled(r, 12.0, ui::HAIRLINE());
+    let fill = Rect::from_min_size(r.min, vec2(r.width() * *v as f32 / 255.0, r.height()));
+    ui.painter().rect_filled(fill, 12.0, ui::TEXT());
+}
+
+fn rail_icon(p: &egui::Painter, c: Pos2, n: usize, col: Color32) {
+    let s = egui::Stroke::new(1.8_f32, col);
+    let line = |a: (f32, f32), b: (f32, f32)| {
+        p.line_segment([c + vec2(a.0, a.1), c + vec2(b.0, b.1)], s);
+    };
+    match n {
+        0 => {
+            p.rect_stroke(Rect::from_center_size(c, vec2(26.0, 17.0)), 3.0, s);
+            for x in [-7.0, 0.0, 7.0] {
+                p.circle_filled(c + vec2(x, -3.0), 1.4, col);
+            }
+            line((-6.0, 4.0), (6.0, 4.0));
+        }
+        1 => {
+            line((-5.0, -8.0), (-12.0, 0.0));
+            line((-12.0, 0.0), (-5.0, 8.0));
+            line((5.0, -8.0), (12.0, 0.0));
+            line((12.0, 0.0), (5.0, 8.0));
+        }
+        2 => {
+            p.circle_stroke(c, 5.0, s);
+            for k in 0..8 {
+                let d = egui::Vec2::angled(k as f32 * std::f32::consts::FRAC_PI_4);
+                p.line_segment([c + d * 8.0, c + d * 11.5], s);
+            }
+        }
+        _ => {
+            line((0.0, -10.0), (0.0, 4.0));
+            line((-6.0, -2.0), (0.0, 4.0));
+            line((6.0, -2.0), (0.0, 4.0));
+            line((-10.0, 10.0), (10.0, 10.0));
+        }
+    }
+}
+
 fn led_index(row: usize, col: usize) -> Option<usize> {
     const CHAIN: [(usize, usize); 17] = [
         (0, 0), (0, 1), (0, 2), (0, 3), (2, 3), (1, 2), (1, 1), (1, 0), (2, 0),
@@ -1204,11 +1354,11 @@ fn scale(c: [u8; 3], k: u32) -> [u8; 3] {
 }
 
 /// Yuvarlak renk paleti: aci = renk tonu, merkezden uzaklik = doygunluk
-fn color_wheel(ui: &mut egui::Ui, rgb: &mut [u8; 3]) -> bool {
+fn color_wheel(ui: &mut egui::Ui, rgb: &mut [u8; 3], size: f32) -> bool {
     use egui::epaint::{Hsva, Mesh};
     const SEG: u32 = 72;
     const RINGS: u32 = 8;
-    let (rect, resp) = ui.allocate_exact_size(vec2(200.0, 200.0), Sense::click_and_drag());
+    let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click_and_drag());
     let (center, radius) = (rect.center(), rect.width() / 2.0 - 6.0);
     let color = |h: f32, s: f32| -> Color32 {
         let [r, g, b] = Hsva::new(h, s, 1.0, 1.0).to_srgb();

@@ -452,7 +452,14 @@ impl Persp {
     }
 }
 
-fn poly(p: &egui::Painter, pts: Vec<Pos2>, fill: Color32, line: Color32) {
+fn poly(p: &egui::Painter, mut pts: Vec<Pos2>, fill: Color32, line: Color32) {
+    pts.dedup_by(|a, b| a.distance(*b) < 1.0);
+    if pts.len() > 2 && pts[0].distance(pts[pts.len() - 1]) < 1.0 {
+        pts.pop();
+    }
+    if pts.len() < 3 {
+        return;
+    }
     p.add(egui::Shape::convex_polygon(pts, fill, Stroke::new(1.0_f32, line)));
 }
 
@@ -467,7 +474,13 @@ fn walls(p: &egui::Painter, lo: &[Pos2], hi: &[Pos2], base: Color32) {
         let m = 1.0 + 0.22 * -normal.x - 0.18 * normal.y;
         let f = |c: u8| (c as f32 * m).clamp(0.0, 255.0) as u8;
         let col = Color32::from_rgb(f(base.r()), f(base.g()), f(base.b()));
-        poly(p, vec![lo[i], lo[j], hi[j], hi[i]], col, col);
+        let mut mesh = egui::Mesh::default();
+        for q in [lo[i], lo[j], hi[j], hi[i]] {
+            mesh.colored_vertex(q, col);
+        }
+        mesh.add_triangle(0, 1, 2);
+        mesh.add_triangle(0, 2, 3);
+        p.add(egui::Shape::mesh(mesh));
     }
 }
 
