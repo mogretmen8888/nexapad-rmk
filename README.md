@@ -33,6 +33,13 @@ Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad
 
 ## Sürüm hakkında
 
+### v1.10.0
+
+- Yeni arayüz: siyah / açık gri tema, üstte sekmeli menü, solda katmanlar, sağda seçili tuş bilgisi.
+- Pad eğik 3D görünümde; pudding tuşların yanları LED renginde.
+- Üst çubuktan tek tıkla tema değiştirilir.
+- Firmware değişmedi (1.3.0).
+
 ### v1.9.0
 
 - Ayarlar’daki tek düğmeyle hem uygulama hem pad firmware’i güncellenebilir. İndirilen dosyalar yazılmadan önce SHA-256 ile doğrulanır.
@@ -80,7 +87,7 @@ cd firmware
 cargo build --release
 ```
 
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.9.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
+Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.10.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
 
 ## Donanım
 

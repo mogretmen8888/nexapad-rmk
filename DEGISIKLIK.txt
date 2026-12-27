@@ -1,1 +1,1 @@
-Tek dugmeyle uygulama ve pad firmware guncellemesi eklendi. Firmware 1.3.0 bir kez elle (BOOTSEL) yuklenmeli.
+Yeni arayuz tasarimi. Firmware degismedi (1.3.0).

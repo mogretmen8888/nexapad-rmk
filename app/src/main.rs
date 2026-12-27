@@ -376,10 +376,10 @@ impl App {
                 let full = ui.max_rect();
                 ui.painter().text(full.left_center(), Align2::LEFT_CENTER, concat!("NEXAPAD RMK ", env!("CARGO_PKG_VERSION")), ui::medium(15.0), ui::ACCENT());
                 if self.connected && self.old_firmware {
-                    ui.painter().text(full.left_center() + vec2(190.0, 0.0), Align2::LEFT_CENTER, "PAD FIRMWARE'İ ESKİ: 1.3.0 UF2 yükle", ui::medium(13.0), ui::ERR());
+                    ui.painter().text(full.left_center() + vec2(0.0, 18.0), Align2::LEFT_CENTER, "PAD FIRMWARE'İ ESKİ: 1.3.0 UF2 yükle", ui::medium(13.0), ui::ERR());
                 }
                 if matches!(self.updater.state(), update::State::Checked(ref l) if l.app.is_some() || update::firmware_due(l).is_some()) && !(self.connected && self.old_firmware) {
-                    let x = 190.0;
+                    let x = full.width() - 232.0;
                     let r = Rect::from_min_size(full.left_center() + vec2(x, -13.0), vec2(90.0, 26.0));
                     if ui.put(r, egui::Button::new("Güncelle")).clicked() {
                         self.tab = Tab::Settings;
@@ -393,20 +393,32 @@ impl App {
                 if let (true, Some(l)) = (self.connected, self.light) {
                     let names = ["Kapalı", "Tek renk", "Tuş başına", "Nefes", "Gökkuşağı", "Renk döngüsü", "Basınca parla", "Yılan"];
                     let mode = names.get(l.effect as usize).copied().unwrap_or("?");
-                    state = format!("Işık: {mode}  ·  Parlaklık %{}  ·  Hız %{}     {state}", l.brightness as u32 * 100 / 255, l.speed as u32 * 100 / 255);
+                    state = format!("{state}  ·  Işık: {mode}");
                 }
                 let col = if self.connected { ui::TEXT() } else { ui::ERR() };
-                ui.painter().text(full.right_center(), Align2::RIGHT_CENTER, state, egui::FontId::proportional(13.0), col);
+                ui.painter().text(full.left_center() + vec2(175.0, 0.0), Align2::LEFT_CENTER, state, egui::FontId::proportional(13.0), col);
+                let theme = if ui::is_light() { "Gri (açık)" } else { "Antrasit (koyu)" };
+                let r = Rect::from_min_size(full.right_center() + vec2(-130.0, -17.0), vec2(130.0, 34.0));
+                if ui.put(r, egui::Button::new(theme).rounding(17.0)).clicked() {
+                    self.settings.light_theme = !self.settings.light_theme;
+                    self.settings.save();
+                    ui::set_light(self.settings.light_theme);
+                    ui::apply(ui.ctx());
+                }
                 let configure = matches!(self.tab, Tab::Keymap | Tab::Macros | Tab::Save | Tab::Light);
                 let items = [
-                    (Icon::Keys, "Yapılandır", Tab::Keymap, configure),
-                    (Icon::Matrix, "Tuş testi", Tab::Matrix, self.tab == Tab::Matrix),
-                    (Icon::Plugin, "Pluginler", Tab::Plugins, self.tab == Tab::Plugins),
-                    (Icon::More, "Ayarlar", Tab::Settings, self.tab == Tab::Settings),
+                    ("Yapılandır", Tab::Keymap, configure),
+                    ("Tuş testi", Tab::Matrix, self.tab == Tab::Matrix),
+                    ("Pluginler", Tab::Plugins, self.tab == Tab::Plugins),
+                    ("Ayarlar", Tab::Settings, self.tab == Tab::Settings),
                 ];
-                for (n, (icon, tip, tab, active)) in items.into_iter().enumerate() {
-                    let c = Pos2::new(full.center().x + (n as f32 - 1.5) * 64.0, full.center().y);
-                    if ui::top_icon(ui, Rect::from_center_size(c, vec2(48.0, 40.0)), icon, active).on_hover_text(tip).clicked() {
+                let w = 104.0;
+                let bar = Rect::from_center_size(full.center(), vec2(4.0 * w + 6.0, 36.0));
+                ui.painter().rect_filled(bar, 11.0, ui::HAIRLINE());
+                for (n, (name, tab, active)) in items.into_iter().enumerate() {
+                    let r = Rect::from_min_size(bar.min + vec2(3.0 + n as f32 * w, 3.0), vec2(w, 30.0));
+                    let fill = if active { ui::SURFACE_HI() } else { Color32::TRANSPARENT };
+                    if ui.put(r, egui::Button::new(name).fill(fill).stroke(egui::Stroke::NONE).rounding(8.0)).clicked() {
                         if tab == Tab::Matrix && self.tab != Tab::Matrix {
                             self.confirm_test = true;
                         } else {
@@ -541,12 +553,54 @@ impl App {
     }
 
     fn keymap_view(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.label(ui::muted("LAYER"));
-            ui::segmented(ui, LAYERS, &mut self.layer);
+        let card = Frame::none().fill(ui::SURFACE()).rounding(18.0).inner_margin(Margin::same(14.0));
+        let wide = ui.available_width() > 900.0;
+        if wide {
+            egui::SidePanel::left("layers").exact_width(220.0).resizable(false).show_separator_line(false).frame(Frame::none()).show_inside(ui, |ui| {
+                card.show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(ui::muted("Katmanlar"));
+                    for l in 0..LAYERS {
+                        if ui::menu_row(ui, &format!("Katman {l}"), self.layer == l).clicked() {
+                            self.layer = l;
+                        }
+                    }
+                });
+            });
+            egui::SidePanel::right("selected").exact_width(220.0).resizable(false).show_separator_line(false).frame(Frame::none()).show_inside(ui, |ui| {
+                card.show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(ui::muted("Seçili tuş"));
+                    let Some((r, c)) = self.sel else {
+                        ui.label("Bir tuşa tıkla");
+                        return;
+                    };
+                    let (name, sub) = self.legend_of(self.keymap[idx(self.layer, r, c)]);
+                    ui.label(RichText::new(name).font(ui::medium(34.0)));
+                    if let Some(led) = self.led_color(r, c) {
+                        ui.horizontal(|ui| {
+                            ui::status_dot(ui, led);
+                            ui.label(format!("Canlı LED #{:02x}{:02x}{:02x}", led.r(), led.g(), led.b()));
+                        });
+                    }
+                    if !sub.is_empty() {
+                        ui.label(sub);
+                    }
+                    ui.label(ui::muted("Atamak için aşağıdan bir tuş seç."));
+                });
+            });
+        }
+        egui::CentralPanel::default().frame(Frame::none()).show_inside(ui, |ui| {
+            if !wide {
+                ui.horizontal(|ui| {
+                    ui.label(ui::muted("Katman"));
+                    ui::segmented(ui, LAYERS, &mut self.layer);
+                });
+            }
+            self.draw_keyboard(ui, 8.0);
         });
-        self.draw_keyboard(ui, 8.0);
     }
+
 
 
     fn draw_keyboard(&mut self, ui: &mut egui::Ui, reserve_y: f32) {
