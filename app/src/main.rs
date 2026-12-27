@@ -11,7 +11,7 @@ mod update;
 mod vial;
 
 use device::{Cmd, Evt};
-use eframe::egui::{self, vec2, Align, Align2, Color32, Frame, Layout, Margin, Pos2, Rect, RichText, Sense};
+use eframe::egui::{self, vec2, Align2, Color32, Frame, Margin, Pos2, Rect, RichText, Sense};
 use ui::{Cap, Icon, Tone};
 use plugins::SettingValue;
 use std::io::{Read, Write};
@@ -759,15 +759,9 @@ impl App {
                                             ui.end_row();
                                         }
                                         Item::Key(code, m, s, tip) => {
-                                            let (tile, resp) = ui.allocate_exact_size(if basic { vec2(cap_size, cap_size) } else { vec2(cap_size.max(92.0), cap_size + 46.0) }, Sense::click());
+                                            let (tile, resp) = ui.allocate_exact_size(vec2(cap_size, cap_size), Sense::click());
                                             let rect = Rect::from_min_size(Pos2::new(tile.center().x - cap_size / 2.0, tile.top()), vec2(cap_size, cap_size));
-                                            if !basic && !(0x04..=0x1D).contains(code) {
-                                                let text = tip.split("  —  ").last().unwrap_or(tip);
-                                                let text = keycodes::caption(*code).unwrap_or_else(|| text.to_string());
-                                                let galley = ui.painter().layout(text, egui::FontId::proportional(10.0), ui::TEXT_DIM(), tile.width());
-                                                let at = Pos2::new(tile.center().x - galley.size().x / 2.0, rect.bottom() + 3.0);
-                                                ui.painter().with_clip_rect(tile.intersect(ui.clip_rect())).galley(at, galley, ui::TEXT_DIM());
-                                            }
+                                            
                                             ui::draw_cap(ui, rect, &resp, &Cap { main: m, sub: s, selected: false, tone: Tone::Normal, enabled });
                                             if resp.hovered() {
                                                 hover = Some(tip.clone());
@@ -814,64 +808,91 @@ impl App {
             ui.label(RichText::new("Makro okunamadı: cihaz bağlı mı?").color(ui::TEXT_DIM()));
             return;
         }
-        ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
-                ui.set_width(180.0);
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    for i in 0..self.macro_text.len() {
-                        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::click());
-                        let active = self.macro_sel == i;
-                        let t = ui.ctx().animate_bool_with_time(resp.id.with("h"), resp.hovered(), 0.1);
-                        let bg = if active { ui::SURFACE_HI() } else { ui::SURFACE().lerp_to_gamma(ui::SURFACE_HI(), t * 0.6) };
-                        ui.painter().rect_filled(rect, 10.0, bg);
-                        if active {
-                            ui.painter().rect_stroke(rect, 10.0, egui::Stroke::new(1.0_f32, ui::HAIRLINE()));
-                        }
-                        let lines = self.macro_text[i].lines().filter(|l| !l.trim().is_empty()).count();
-                        ui.painter().text(rect.left_top() + vec2(14.0, 15.0), Align2::LEFT_CENTER, format!("M{i}"), ui::medium(16.0), ui::TEXT());
-                        let prev = self.macro_text[i].lines().next().unwrap_or("").to_string();
-                        let sub = if lines == 0 { "boş".to_string() } else { format!("{lines} eylem • {prev}") };
-                        ui::fit_text(ui, Pos2::new(rect.left() + 14.0 + (rect.width() - 28.0) / 2.0, rect.bottom() - 13.0), &sub, 11.5, ui::TEXT_DIM(), rect.width() - 28.0);
-                        if resp.clicked() {
-                            self.macro_sel = i;
-                        }
-                    }
-                });
-            });
-            ui.add_space(16.0);
-            ui.vertical(|ui| {
-                let i = self.macro_sel;
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(format!("M{i} — eylem ekle:")).color(ui::TEXT_DIM()));
-                    for (label, tpl) in [("Tuş bas-bırak", "tap KC_A"), ("Tuş basılı", "down KC_LSFT"), ("Tuş bırak", "up KC_LSFT"), ("Bekle (ms)", "delay 50"), ("Metin yaz", "text merhaba")] {
-                        if ui.button(label).clicked() {
-                            let t = &mut self.macro_text[i];
-                            if !t.is_empty() && !t.ends_with('\n') {
-                                t.push('\n');
-                            }
-                            t.push_str(tpl);
-                        }
-                    }
-                });
-                ui.add(
-                    egui::TextEdit::multiline(&mut self.macro_text[i])
-                        .desired_rows(16)
-                        .desired_width(f32::INFINITY)
-                        .font(egui::TextStyle::Monospace),
-                );
-                if let Some(e) = &self.macro_err {
-                    ui.colored_label(ui::ERR(), e);
+        let n = self.macro_text.len();
+        let i = self.macro_sel.min(n - 1);
+        // ustte yatay M0..Mn
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+            for k in 0..n {
+                let dot = if self.macro_text[k].trim().is_empty() { "" } else { " •" };
+                let b = egui::Button::new(format!("M{k}{dot}")).selected(k == i).min_size(vec2(52.0, 36.0));
+                if ui.add(b).clicked() {
+                    self.macro_sel = k;
                 }
-                ui.horizontal(|ui| {
-                    if ui::primary_button(ui, "Cihaza yaz", self.connected).clicked() {
-                        self.write_macros();
-                    }
-                    if ui.button("Cihazdan yeniden oku").clicked() {
-                        let _ = self.cmd.send(Cmd::ReadAll);
-                    }
-                });
-                ui.label(RichText::new("Komutlar: text • tap • down • up • delay • raw").size(12.0).color(ui::MUTED()));
+            }
+        });
+        ui.add_space(10.0);
+        let mut lines: Vec<String> = self.macro_text[i].lines().map(str::to_string).collect();
+        let mut changed = false;
+        let mut op: Option<(usize, i32)> = None;
+        egui::ScrollArea::vertical().max_height((ui.available_height() - 96.0).max(80.0)).auto_shrink([false, false]).show(ui, |ui| {
+            if lines.is_empty() {
+                ui.label(ui::muted("Bu makro boş. Aşağıdan ilk adımı ekle."));
+            }
+            ui.horizontal_wrapped(|ui| {
+                for (k, line) in lines.iter_mut().enumerate() {
+                    let (cmd, arg) = line.split_once(' ').unwrap_or((line.as_str(), ""));
+                    let (cmd, mut arg) = (cmd.to_string(), arg.to_string());
+                    let name = match cmd.as_str() {
+                        "tap" => "Bas-bırak",
+                        "down" => "Basılı tut",
+                        "up" => "Bırak",
+                        "delay" => "Bekle (ms)",
+                        "text" => "Metin yaz",
+                        other => other,
+                    };
+                    ui::card().show(ui, |ui| {
+                        ui.set_width(if cmd == "text" { 240.0 } else { 150.0 });
+                        ui.horizontal(|ui| {
+                            ui.label(ui::muted(name));
+                            if ui.small_button("<").clicked() {
+                                op = Some((k, -1));
+                            }
+                            if ui.small_button(">").clicked() {
+                                op = Some((k, 1));
+                            }
+                            if ui.small_button("×").clicked() {
+                                op = Some((k, 0));
+                            }
+                        });
+                        if ui.add(egui::TextEdit::singleline(&mut arg).id_salt((i, k)).desired_width(f32::INFINITY)).changed() {
+                            *line = format!("{cmd} {arg}");
+                            changed = true;
+                        }
+                    });
+                }
             });
+        });
+        if let Some((k, d)) = op {
+            if d == 0 {
+                lines.remove(k);
+                changed = true;
+            } else if let Some(j) = k.checked_add_signed(d as isize).filter(|j| *j < lines.len()) {
+                lines.swap(k, j);
+                changed = true;
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            for (label, tpl) in [("+ Bas-bırak", "tap KC_A"), ("+ Basılı tut", "down KC_LSFT"), ("+ Bırak", "up KC_LSFT"), ("+ Bekle", "delay 50"), ("+ Metin yaz", "text merhaba")] {
+                if ui.button(label).clicked() {
+                    lines.push(tpl.to_string());
+                    changed = true;
+                }
+            }
+        });
+        if changed {
+            self.macro_text[i] = lines.join("\n");
+        }
+        if let Some(e) = &self.macro_err {
+            ui.colored_label(ui::ERR(), e);
+        }
+        ui.horizontal(|ui| {
+            if ui::primary_button(ui, "Cihaza yaz", self.connected).clicked() {
+                self.write_macros();
+            }
+            if ui.button("Cihazdan yeniden oku").clicked() {
+                let _ = self.cmd.send(Cmd::ReadAll);
+            }
         });
     }
 

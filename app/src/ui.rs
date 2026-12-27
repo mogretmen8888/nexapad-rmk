@@ -489,7 +489,25 @@ pub fn case3d(ui: &Ui, pr: Persp, r: Rect, depth: f32) {
 
 /// Pudding keycap: LED rengine boyanmis sutlu yan yuzler, koyu ust yuz, beyaz yazi.
 pub fn key3d(ui: &Ui, pr: Persp, r: Rect, resp: &Response, cap: &Cap, led: Option<Color32>, _depth: f32) {
-    let down = ui.ctx().animate_bool_with_time(resp.id.with("down"), matches!(cap.tone, Tone::Lit) || resp.is_pointer_button_down_on(), 0.07);
+    // basiliyken yumusakca coker, birakinca yaylanarak oturur
+    let held = matches!(cap.tone, Tone::Lit) || resp.is_pointer_button_down_on() || resp.clicked();
+    let now = ui.input(|i| i.time);
+    let id = resp.id.with("press");
+    let (mut was, mut since): (bool, f64) = ui.ctx().data(|d| d.get_temp(id)).unwrap_or((false, -10.0));
+    if was != held {
+        was = held;
+        since = now;
+        ui.ctx().data_mut(|d| d.insert_temp(id, (was, since)));
+    }
+    let dt = (now - since) as f32;
+    let down = if held {
+        1.0 - (1.0 - (dt / 0.07).min(1.0)).powi(3)
+    } else {
+        (-dt / 0.095).exp() * (dt / 0.048).cos()
+    };
+    if dt < 0.45 {
+        ui.ctx().request_repaint();
+    }
     let hot = ui.ctx().animate_bool_with_time(resp.id.with("hot3d"), resp.hovered(), 0.12);
     let p = ui.painter();
     let u = r.width().min(r.height());
@@ -527,7 +545,17 @@ pub fn key3d(ui: &Ui, pr: Persp, r: Rect, resp: &Response, cap: &Cap, led: Optio
     let size = (u * if cap.main.chars().count() > 4 { 0.17 } else { 0.22 }).clamp(10.0, 30.0);
     let max_w = top.width() * 0.9;
     if cap.sub.is_empty() {
-        fit_text(ui, c, cap.main, size, fg, max_w);
+        let mut fs = size;
+        let galley = loop {
+            let mut job = egui::text::LayoutJob::simple(cap.main.to_string(), medium(fs), fg, max_w);
+            job.halign = egui::Align::Center;
+            let g = ui.fonts(|f| f.layout_job(job));
+            if g.rows.len() <= 3 || fs <= 9.0 {
+                break g;
+            }
+            fs -= 1.0;
+        };
+        p.galley(c - vec2(0.0, galley.size().y / 2.0), galley, fg);
     } else {
         fit_text(ui, c - vec2(0.0, size * 0.4), cap.main, size, fg, max_w);
         fit_text(ui, c + vec2(0.0, size * 0.72), cap.sub, (size * 0.55).max(8.0), fg.linear_multiply(0.75), max_w);

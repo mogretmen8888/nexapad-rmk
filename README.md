@@ -33,6 +33,13 @@ Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad
 
 ## Sürüm hakkında
 
+### v1.11.0
+
+- Makro ekranı: üstte M0, M1… sekmeleri, altında düzenlenebilir adım kartları.
+- Tuş listeleri sıklaştırıldı; açıklama tuşun üstüne gelince görünüyor.
+- Tuşlara yaylı basılma efekti eklendi, uzun tuş adları alt satıra geçiyor.
+- Firmware değişmedi.
+
 ### v1.10.0
 
 - Yeni arayüz: siyah / açık gri tema, üstte sekmeli menü, solda katmanlar, sağda seçili tuş bilgisi.
@@ -87,7 +94,7 @@ cd firmware
 cargo build --release
 ```
 
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.10.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
+Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.11.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
 
 ## Donanım
 

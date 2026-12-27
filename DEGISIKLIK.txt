@@ -1,1 +1,4 @@
-Yeni arayuz tasarimi. Firmware degismedi (1.3.0).
+- Makro ekranı: üstte M0, M1… sekmeleri, altında düzenlenebilir adım kartları.
+- Tuş listeleri sıklaştırıldı; açıklama tuşun üstüne gelince görünüyor.
+- Tuşlara yaylı basılma efekti eklendi, uzun tuş adları alt satıra geçiyor.
+- Firmware değişmedi.
