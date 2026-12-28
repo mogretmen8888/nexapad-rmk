@@ -1,4 +1,5 @@
-- Ana menü sola alındı; Macros ve Lighting açılınca pad yana kayıyor.
-- Lighting, Ayarlar ve Makro ekranları yeni tasarıma göre düzenlendi.
-- Pad üzerinden fırlayan çizgiler düzeltildi.
-- Firmware değişmedi.
+- Arayuz v17 tasarimiyla baston yazildi (tamamen Rust).
+- Padde basilan tus ekranda animasyonla basiliyor.
+- Pluginler tek tek acilip kapatilabiliyor.
+- Makro sekmeleri fare tekerlegiyle yana kaydiriliyor.
+- Firmware degismedi.

@@ -1,0 +1,1068 @@
+//! v17 sayfalari. Butun olculer v17'nin CSS degerleridir (1920x1032).
+use crate::paint::*;
+use crate::{keycodes, led_index, pad, update, App, Cat, LAYERS};
+use eframe::egui::{self, pos2, vec2, Align2, Color32, Rect, Sense, Shape, Stroke, Ui};
+use std::sync::atomic::Ordering;
+
+const MODES: [&str; 8] = ["Kapalı", "Tek renk", "Tuş başına", "Nefes", "Gökkuşağı", "Renk döngüsü", "Basınca parla", "Yılan"];
+const CATS: [(Cat, &str); 8] = [
+    (Cat::Basic, "Basic"), (Cat::IsoJis, "ISO/JIS"), (Cat::Layers, "Layers"), (Cat::Quantum, "Quantum"),
+    (Cat::Backlight, "Işık"), (Cat::Media, "App, Media, Mouse"), (Cat::User, "User"), (Cat::Macro, "Macro"),
+];
+/// v17 klavye gorunumu: (satir, x, y) - "ad:genislik:yukseklik"
+const ROWS_KB: [(&str, f32, f32); 17] = [
+    ("Esc|:1|F1|F2|F3|F4|:.5|F5|F6|F7|F8|:.5|F9|F10|F11|F12", 0.0, 0.0),
+    ("`|1|2|3|4|5|6|7|8|9|0|-|=|Bksp:2", 0.0, 1.3),
+    ("Tab:1.5|Q|W|E|R|T|Y|U|I|O|P|[|]|\\:1.5", 0.0, 2.3),
+    ("Caps:1.75|A|S|D|F|G|H|J|K|L|;|'|Enter:2.25", 0.0, 3.3),
+    ("LShift:2.25|Z|X|C|V|B|N|M|,|.|/|RShift:2.75", 0.0, 4.3),
+    ("LCtrl:1.25|LWin:1.25|LAlt:1.25|Space:6.25|RAlt:1.25|RWin:1.25|Menu:1.25|RCtrl:1.25", 0.0, 5.3),
+    ("PrtSc|ScrLk|Pause", 15.5, 0.0),
+    ("Ins|Home|PgUp", 15.5, 1.3),
+    ("Del|End|PgDn", 15.5, 2.3),
+    (":1|Up", 15.5, 4.3),
+    ("Left|Down|Right", 15.5, 5.3),
+    ("NumLk|Num /|Num *|Num -", 19.0, 1.3),
+    ("Num 7|Num 8|Num 9|Num +:1:2", 19.0, 2.3),
+    ("Num 4|Num 5|Num 6", 19.0, 3.3),
+    ("Num 1|Num 2|Num 3|Num Ent:1:2", 19.0, 4.3),
+    ("Num 0:2|Num .", 19.0, 5.3),
+    ("", 0.0, 0.0),
+];
+
+fn scroll(ui: &mut Ui, area: Rect, id: &str, add: impl FnOnce(&mut Ui)) {
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    child.set_clip_rect(area.intersect(ui.clip_rect()));
+    egui::ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).max_height(area.height()).show(&mut child, add);
+}
+
+/// Segmentli secici (ust sekmeler, hedef secici). Secilirse indeks doner
+fn segmented(ui: &Ui, id: &str, center_x: f32, y: f32, labels: &[&str], sel: usize, pad: (f32, f32), outer: (f32, f32), round: (f32, f32), t: Theme) -> Option<usize> {
+    let widths: Vec<f32> = labels.iter().map(|l| width(ui, l, reg(14.0)) + 2.0 * pad.0).collect();
+    let total: f32 = widths.iter().sum::<f32>() + 2.0 * (labels.len() - 1) as f32 + 2.0 * outer.0;
+    let h = 19.0 + 2.0 * pad.1;
+    let mut x = center_x - total / 2.0;
+    ui.painter().rect_filled(rect(x, y, total, h + 2.0 * outer.0), round.0, t.seg);
+    x += outer.0;
+    let mut out = None;
+    for (i, (l, w)) in labels.iter().zip(widths).enumerate() {
+        if button(ui, (id, i), rect(x, y + outer.0, w, h), round.1, if i == sel { t.on } else { CLEAR }, l, reg(14.0), t.text) {
+            out = Some(i);
+        }
+        x += w + outer.1;
+    }
+    out
+}
+
+/// Sola yasli liste satiri (katmanlar, kategoriler)
+fn row(ui: &Ui, id: impl std::hash::Hash, r: Rect, round: f32, active: bool, label: &str, inset: f32, t: Theme) -> bool {
+    let p = hit(ui, id, r);
+    ui.painter().rect_filled(p.rect, round, brighten(if active { t.on } else { CLEAR }, p.glow));
+    text(ui, p.rect.left_center() + vec2(inset, 0.0), Align2::LEFT_CENTER, label, reg(14.0 * p.scale), t.text);
+    p.resp.clicked()
+}
+
+/// Sag ustten sola dogru yerlesen hap dugme; genisligini doner
+fn pill(ui: &Ui, id: &str, right: f32, y: f32, label: &str, fillc: Color32, color: Color32, px: f32, h: f32) -> (bool, f32) {
+    let w = width(ui, label, reg(14.0)) + 2.0 * px;
+    (button(ui, id, rect(right - w, y, w, h), h / 2.0, fillc, label, reg(14.0), color), w)
+}
+
+impl App {
+    pub fn draw(&mut self, ui: &mut Ui) {
+        let t = theme(self.settings.light_theme);
+        ui.painter().rect_filled(rect(0.0, 0.0, W, H), 0.0, t.bg);
+        self.header(ui, t);
+        match self.tab {
+            0 => self.keys_tab(ui, t),
+            1 => self.test_tab(ui, t),
+            2 => self.plugins_tab(ui, t),
+            _ => self.settings_tab(ui, t),
+        }
+        if self.confirm_test {
+            self.confirm_dialog(ui, t);
+        }
+    }
+
+    fn set_tab(&mut self, tab: usize) {
+        if tab == 1 && self.tab != 1 {
+            self.confirm_test = true;
+        } else {
+            self.tab = tab;
+        }
+    }
+
+    fn set_theme(&mut self, light: bool) {
+        self.settings.light_theme = light;
+        self.settings.save();
+    }
+
+    fn header(&mut self, ui: &mut Ui, t: Theme) {
+        let name = text(ui, pos2(28.0, 32.0), Align2::LEFT_CENTER, "Nexapad", bold(17.0), t.text);
+        let (state, color) = match (self.connected, self.vsys) {
+            (true, Some(mv)) => (format!("Bağlı, {:.2} V", mv as f32 / 1000.0), t.mute),
+            (true, None) => ("Bağlı".into(), t.mute),
+            _ => ("Cihaz aranıyor…".into(), RED),
+        };
+        let old = self.connected && self.old_firmware;
+        text(ui, pos2(name.right() + 12.0, 32.0), Align2::LEFT_CENTER, state, reg(14.0), color);
+        if old {
+            text(ui, pos2(28.0, 52.0), Align2::LEFT_CENTER, "Pad firmware'i eski: 1.3.0 UF2 yükle", reg(12.0), RED);
+        }
+        if let Some(i) = segmented(ui, "tabs", W / 2.0, 14.0, &["Tuşlar", "Tuş testi", "Pluginler", "Ayarlar"], self.tab, (18.0, 7.0), (3.0, 2.0), (11.0, 8.0), t) {
+            self.set_tab(i);
+        }
+        let light = self.settings.light_theme;
+        let (clicked, w) = pill(ui, "theme", W - 28.0, 14.0, if light { "Açık tema" } else { "Koyu tema" }, t.seg, t.text, 16.0, 36.0);
+        if clicked {
+            self.set_theme(!light);
+        }
+        let rgb = self.light.is_some_and(|l| l.effect != 0 && l.brightness != 0);
+        let (clicked, w2) = pill(ui, "rgb", W - 36.0 - w, 14.0, if rgb { "Işık: Açık" } else { "Işık: Kapalı" }, t.seg, t.text, 16.0, 36.0);
+        if clicked {
+            if let Some(mut l) = self.light {
+                if rgb {
+                    l.effect = 0;
+                } else {
+                    l.effect = self.prev_effect;
+                    l.brightness = l.brightness.max(64);
+                }
+                self.change_light(l);
+            }
+        }
+        let due = matches!(self.updater.state(), update::State::Checked(ref l) if l.app.is_some() || update::firmware_due(l).is_some());
+        if due && !old && pill(ui, "hupd", W - 44.0 - w - w2, 14.0, "Güncelle", t.text, t.panel, 16.0, 36.0).0 {
+            self.tab = 3;
+            self.start_update(&ui.ctx().clone());
+        }
+    }
+
+    // ================= Tuslar sekmesi =================
+    fn keys_tab(&mut self, ui: &mut Ui, t: Theme) {
+        let q = self.tw_panel.get(ui, if self.menu == 1 || self.menu == 2 { 1.0 } else { 0.0 });
+        let side = 1.0 - q;
+        let side_on = !(self.menu == 1 || self.menu == 2);
+        // pad kutusu: 28+100 sol bosluk, uc kolon "space-between"
+        let pad_min = pos2((128.0 + 240.0 + (W - 28.0 - 240.0)) / 2.0 - 300.0 + 570.0 * q, 64.0 - 11.0);
+        if side > 0.01 {
+            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), side);
+            if !side_on {
+                l.disable();
+                l.set_opacity(side);
+            }
+            self.side_cards(&mut l, t);
+            self.bottom_panel(&mut l, t);
+        }
+        self.pad(ui, pad_min, false);
+        // kayan paneller
+        let show_light = self.tw_light.get(ui, if self.menu == 2 { 1.0 } else { 0.0 });
+        let show_macro = self.tw_macro.get(ui, if self.menu == 1 { 1.0 } else { 0.0 });
+        if show_light > 0.01 {
+            let x = 128.0 - 140.0 * (1.0 - show_light);
+            let mut l = layer(ui, rect(100.0, 64.0, W - 100.0, H - 64.0), show_light);
+            self.light_panel(&mut l, t, x);
+            let x = 1268.0 + 140.0 * (1.0 - show_light);
+            let mut l = layer(ui, rect(100.0, 64.0, W - 100.0, H - 64.0), show_light);
+            self.slider_card(&mut l, t, x);
+        }
+        if show_macro > 0.01 {
+            let x = 128.0 - 140.0 * (1.0 - show_macro);
+            let mut l = layer(ui, rect(100.0, 64.0, W - 100.0, H - 64.0), show_macro);
+            self.macro_panel(&mut l, t, x);
+        }
+        self.menu_bar(ui, t);
+    }
+
+    fn menu_bar(&mut self, ui: &mut Ui, t: Theme) {
+        ui.painter().vline(99.5, 64.0..=H, Stroke::new(1.0_f32, t.seg));
+        for (i, name) in ["Keymap", "Macros", "Lighting", "Save + Load"].iter().enumerate() {
+            let p = hit(ui, ("menu", i), rect(10.0, 76.0 + i as f32 * 84.0, 80.0, 76.0));
+            ui.painter().rect_filled(p.rect, 14.0, brighten(if self.menu == i { t.on } else { CLEAR }, p.glow));
+            let c = p.rect.center();
+            icon(ui, i, c - vec2(12.0, 22.0), p.scale, t.text);
+            text(ui, c + vec2(0.0, 18.0), Align2::CENTER_CENTER, name, reg(12.0 * p.scale), t.text);
+            if p.resp.clicked() {
+                self.menu = i;
+            }
+        }
+    }
+
+    fn side_cards(&mut self, ui: &mut Ui, t: Theme) {
+        // katmanlar (240 genis, dikey ortali)
+        let h = 10.0 + 31.0 + 4.0 * 43.0 + 6.0;
+        let top = 64.0 + (568.0 - h) / 2.0;
+        ui.painter().rect_filled(rect(128.0, top, 240.0, h), 18.0, t.panel);
+        text(ui, pos2(150.0, top + 26.0), Align2::LEFT_CENTER, "Katmanlar", reg(14.0), t.mute);
+        for l in 0..LAYERS {
+            let kind = if l == 0 {
+                "Ana"
+            } else {
+                let keys = &self.keymap[l * 20..(l + 1) * 20];
+                if keys.iter().all(|&k| k <= 1) { "Boş" } else if keys.iter().any(|k| (0x7700..0x7780).contains(k)) { "Makro" } else { "Katman" }
+            };
+            if row(ui, ("layer", l), rect(138.0, top + 45.0 + l as f32 * 43.0, 220.0, 39.0), 10.0, self.layer == l, &format!("{l}  {kind}"), 12.0, t) {
+                self.layer = l;
+            }
+        }
+        // secili tus
+        let card = rect(W - 268.0, 64.0 + 134.0, 240.0, 300.0);
+        ui.painter().rect_filled(card, 18.0, t.panel);
+        let x = card.left() + 22.0;
+        let mut y = card.top() + 22.0;
+        text(ui, pos2(x, y), Align2::LEFT_TOP, "Seçili tuş", reg(14.0), t.mute);
+        y += 33.0;
+        let name = self.key_name(self.layer, self.sel);
+        let name = if name.is_empty() { "Boş".to_string() } else { name };
+        let size = (40.0 * (196.0 / width(ui, &name, bold(40.0))).min(1.0)).max(16.0);
+        text(ui, pos2(x, y + 26.0), Align2::LEFT_CENTER, &name, bold(size), t.text);
+        y += 67.0;
+        let led = self.led(self.sel);
+        ui.painter().circle_filled(pos2(x + 13.0, y + 13.0), 13.0, led.unwrap_or(hex(0x777777)));
+        let lt = led.map_or("LED kapalı".to_string(), |c| format!("Canlı LED #{:02x}{:02x}{:02x}", c.r(), c.g(), c.b()));
+        text(ui, pos2(x + 36.0, y + 13.0), Align2::LEFT_CENTER, lt, reg(14.0), t.text);
+        y += 40.0;
+        let (_, sub) = self.legend_at(self.layer, self.sel);
+        let hold = sub.strip_prefix("tut: ").unwrap_or("yok");
+        text(ui, pos2(x, y + 12.0), Align2::LEFT_CENTER, format!("Basılı tutunca: {hold}"), reg(14.0), t.text);
+        y += 39.0;
+        if !sub.is_empty() && !sub.starts_with("tut: ") {
+            text(ui, pos2(x, y), Align2::LEFT_TOP, &sub, reg(14.0), t.mute);
+            y += 24.0;
+        }
+        let g = ui.painter().layout("Atamak için aşağıdan bir tuş seç.".into(), reg(14.0), t.mute, 196.0);
+        ui.painter().galley(pos2(x, y), g, t.mute);
+    }
+
+    fn bottom_panel(&mut self, ui: &mut Ui, t: Theme) {
+        let panel = Rect::from_min_max(pos2(128.0, 632.0), pos2(W - 28.0, H - 16.0));
+        ui.painter().rect_filled(panel, 22.0, t.panel);
+        if self.menu == 3 {
+            return self.save_panel(ui, t, panel);
+        }
+        ui.painter().vline(panel.left() + 200.5, panel.y_range(), Stroke::new(1.0_f32, t.seg));
+        let top = panel.center().y - (8.0 * 37.0 + 7.0 * 2.0) / 2.0;
+        for (i, (c, n)) in CATS.iter().enumerate() {
+            if row(ui, ("cat", i), rect(panel.left() + 12.0, top + i as f32 * 39.0, 176.0, 37.0), 9.0, self.cat == *c, n, 14.0, t) {
+                self.cat = *c;
+                self.hover.clear();
+            }
+        }
+        let content = Rect::from_min_max(pos2(panel.left() + 201.0, panel.top()), panel.max);
+        if self.cat == Cat::Basic {
+            self.keyboard(ui, t, content);
+        } else {
+            self.key_grid(ui, t, content);
+        }
+    }
+
+    /// Basic: v17 klavyesi (zoom 1.09), altinda diger tuslar
+    fn keyboard(&mut self, ui: &mut Ui, t: Theme, area: Rect) {
+        const Z: f32 = 1.09;
+        let mut pick = None;
+        scroll(ui, area, "kb", |ui| {
+            let h = 6.3 * 54.0 * Z + 24.0;
+            let (space, _) = ui.allocate_exact_size(vec2(area.width(), h), Sense::hover());
+            let o = pos2(area.center().x - 1240.0 * Z / 2.0, space.top() + 12.0);
+            let mut placed = std::collections::HashSet::new();
+            for (keys, mut x, y) in ROWS_KB {
+                for e in keys.split('|') {
+                    let mut it = e.rsplitn(3, ':').collect::<Vec<_>>();
+                    it.reverse();
+                    let (n, w, h) = match it[..] {
+                        [n] => (n, 1.0, 1.0),
+                        [n, w] => (n, w.parse().unwrap_or(1.0), 1.0),
+                        [n, w, h] => (n, w.parse().unwrap_or(1.0), h.parse().unwrap_or(1.0)),
+                        _ => continue,
+                    };
+                    if !n.is_empty() {
+                        let code = keycodes::by_name(n).unwrap_or(0);
+                        placed.insert(code);
+                        let r = Rect::from_min_size(o + vec2(x * 54.0, y * 54.0) * Z, vec2(w * 54.0 - 6.0, h * 54.0 - 8.0) * Z);
+                        let p = hit(ui, ("kb", n), r);
+                        ui.painter().rect_filled(p.rect.translate(vec2(0.0, 1.5)), 9.0 * Z, Color32::from_black_alpha(70));
+                        ui.painter().rect_filled(p.rect, 9.0 * Z, brighten(t.cap, p.glow));
+                        text(ui, p.rect.center(), Align2::CENTER_CENTER, n, reg(13.0 * Z * p.scale), t.text);
+                        if p.resp.clicked() {
+                            pick = Some(code);
+                        }
+                    }
+                    x += w;
+                }
+            }
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.add_space(24.0);
+                ui.label(egui::RichText::new("Diğer tuşlar").color(t.mute));
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                ui.add_space(24.0);
+                for e in keycodes::basic() {
+                    if placed.contains(&e.code) {
+                        continue;
+                    }
+                    let (space, _) = ui.allocate_exact_size(vec2(58.0, 46.0), Sense::hover());
+                    if button(ui, ("other", e.code), space, 9.0, t.cap, &keycodes::legend(e.code).0, reg(12.0), t.text) {
+                        pick = Some(e.code);
+                    }
+                }
+            });
+            ui.add_space(12.0);
+        });
+        if let Some(c) = pick {
+            self.assign(c);
+        }
+    }
+
+    fn key_grid(&mut self, ui: &mut Ui, t: Theme, area: Rect) {
+        // None: grup basligi
+        let mut items: Vec<Option<(u16, String, String)>> = vec![];
+        let mut heads: Vec<String> = vec![];
+        if self.cat == Cat::User {
+            let mut last = "";
+            for a in &self.actions {
+                if last != a.plugin {
+                    items.push(None);
+                    heads.push(a.plugin.clone());
+                    last = &a.plugin;
+                }
+                items.push(Some((a.code, a.short.clone(), format!("{}  —  {} plugin'inin tuşu", a.name, a.plugin))));
+            }
+            if self.actions.is_empty() {
+                items.push(None);
+                heads.push("Plugin'ler kendi tuşlarını burada gösterir (plugin.toml içinde [[actions]])".into());
+            }
+        } else {
+            let list = match self.cat {
+                Cat::IsoJis => keycodes::iso_jis(),
+                Cat::Layers => keycodes::layers(LAYERS),
+                Cat::Quantum => keycodes::quantum(),
+                Cat::Backlight => keycodes::backlight(),
+                Cat::Media => keycodes::app_media_mouse(),
+                _ => keycodes::macros(self.macro_text.len()),
+            };
+            for e in list {
+                if crate::convert::to_via_keycode(crate::convert::from_via_keycode(e.code)) == e.code {
+                    items.push(Some((e.code, keycodes::legend(e.code).0, keycodes::describe(e.code))));
+                }
+            }
+        }
+        let builder = matches!(self.cat, Cat::Layers | Cat::Quantum);
+        let bottom = area.bottom() - 40.0 - if builder { 92.0 } else { 0.0 };
+        let grid = Rect::from_min_max(area.min + vec2(24.0, 20.0), pos2(area.right() - 24.0, bottom));
+        let (mut pick, mut hover) = (None, String::new());
+        scroll(ui, grid, "grid", |ui| {
+            let (mut x, mut y, mut head) = (0.0, 0.0, 0);
+            let origin = ui.cursor().min;
+            for item in &items {
+                match item {
+                    None => {
+                        if x > 0.0 {
+                            y += 62.0;
+                            x = 0.0;
+                        }
+                        text(ui, origin + vec2(0.0, y + 10.0), Align2::LEFT_CENTER, &heads[head], reg(12.0), t.mute);
+                        head += 1;
+                        y += 26.0;
+                    }
+                    Some((code, name, desc)) => {
+                        if x + 58.0 > grid.width() {
+                            x = 0.0;
+                            y += 62.0;
+                        }
+                        let p = hit(ui, ("grid", *code), Rect::from_min_size(origin + vec2(x, y), vec2(58.0, 54.0)));
+                        ui.painter().rect_filled(p.rect, 10.0, brighten(t.cap, p.glow));
+                        let mut job = egui::text::LayoutJob::simple(name.clone(), bold(12.0 * p.scale), t.text, p.rect.width() - 4.0);
+                        job.halign = egui::Align::Center;
+                        let g = ui.painter().layout_job(job);
+                        ui.painter().with_clip_rect(p.rect.intersect(ui.clip_rect())).galley(pos2(p.rect.center().x, p.rect.center().y - g.size().y / 2.0), g, t.text);
+                        if p.resp.hovered() {
+                            hover = desc.clone();
+                        }
+                        if p.resp.clicked() {
+                            pick = Some(*code);
+                        }
+                        x += 66.0;
+                    }
+                }
+            }
+            ui.allocate_exact_size(vec2(grid.width(), y + 58.0), Sense::hover());
+        });
+        if let Some(c) = pick {
+            self.assign(c);
+        }
+        if builder {
+            self.builder(ui, t, pos2(area.left() + 24.0, bottom + 6.0));
+        }
+        if !self.connected {
+            hover = "Atama yapmak için pad'i bağla".into();
+        }
+        text(ui, pos2(area.left() + 24.0, area.bottom() - 30.0), Align2::LEFT_CENTER, hover, reg(14.0), t.mute);
+    }
+
+    fn builder(&mut self, ui: &mut Ui, t: Theme, at: egui::Pos2) {
+        let (mut x, y) = (at.x, at.y + 18.0);
+        x = text(ui, pos2(x, y), Align2::LEFT_CENTER, "Oluşturucu", reg(14.0), t.mute).right() + 14.0;
+        for (i, n) in ["Ctrl", "Shift", "Alt", "Gui", "Sağ taraf"].iter().enumerate() {
+            let w = width(ui, n, reg(14.0)) + 20.0;
+            let p = hit(ui, ("mod", i), rect(x, y - 14.0, w, 28.0));
+            ui.painter().circle_filled(pos2(p.rect.left() + 7.0, y), 7.0, if self.b_mods[i] { t.text } else { t.cap });
+            text(ui, pos2(p.rect.left() + 20.0, y), Align2::LEFT_CENTER, n, reg(14.0), t.text);
+            if p.resp.clicked() {
+                self.b_mods[i] = !self.b_mods[i];
+            }
+            x += w + 14.0;
+        }
+        x = text(ui, pos2(x, y), Align2::LEFT_CENTER, "Tuş:", reg(14.0), t.text).right() + 14.0;
+        input(ui, "bkey", rect(x, y - 18.0, 110.0, 36.0), &mut self.b_key, "KC_A", reg(14.0), t);
+        x += 124.0;
+        x = text(ui, pos2(x, y), Align2::LEFT_CENTER, "Katman:", reg(14.0), t.text).right() + 14.0;
+        for l in 0..LAYERS {
+            if button(ui, ("bl", l), rect(x, y - 15.0, 34.0, 30.0), 8.0, if self.b_layer == l { t.on } else { CLEAR }, &l.to_string(), reg(14.0), t.text) {
+                self.b_layer = l;
+            }
+            x += 48.0;
+        }
+        let (mut x, y) = (at.x, at.y + 62.0);
+        let b = &self.b_mods;
+        let m = (b[0] as u16) | (b[1] as u16) << 1 | (b[2] as u16) << 2 | (b[3] as u16) << 3 | (b[4] as u16) << 4;
+        let kc = keycodes::by_name(&self.b_key).filter(|k| *k <= 0xFF);
+        let l = self.b_layer as u16;
+        let has = m & 0xF != 0;
+        let list = [
+            ("Mod + Tuş", kc.filter(|_| has).map(|k| (m << 8) | k)),
+            ("Mod-Tap", kc.filter(|_| has).map(|k| 0x2000 | (m << 8) | k)),
+            ("LT (katman-tap)", kc.map(|k| 0x4000 | (l << 8) | k)),
+            ("LM (katman+mod)", has.then_some(0x5000 | (l << 5) | m)),
+            ("One-shot mod", has.then_some(0x52A0 | m)),
+        ];
+        let mut out = None;
+        for (i, (n, code)) in list.into_iter().enumerate() {
+            let w = width(ui, n, reg(14.0)) + 28.0;
+            let ok = code.is_some() && self.connected;
+            let color = if ok { t.text } else { t.text.gamma_multiply(0.4) };
+            let face = if ok { t.seg } else { t.seg.gamma_multiply(0.4) };
+            if button(ui, ("bb", i), rect(x, y - 17.0, w, 34.0), 9.0, face, n, reg(14.0), color) && ok {
+                out = code;
+            }
+            x += w + 8.0;
+        }
+        x = text(ui, pos2(x + 14.0, y), Align2::LEFT_CENTER, "Any:", reg(14.0), t.text).right() + 8.0;
+        input(ui, "any", rect(x, y - 18.0, 170.0, 36.0), &mut self.input, "LCTL(KC_C)", reg(14.0), t);
+        x += 178.0;
+        if button(ui, "apply", rect(x, y - 17.0, 84.0, 34.0), 9.0, t.text, "Uygula", bold(14.0), t.panel) {
+            out = keycodes::parse(&self.input).or(out);
+        }
+        if let Some(c) = out {
+            self.assign(c);
+        }
+    }
+
+    fn save_panel(&mut self, ui: &mut Ui, t: Theme, panel: Rect) {
+        let c = panel.center();
+        text(ui, c - vec2(0.0, 80.0), Align2::CENTER_CENTER, "Save + Load", bold(22.0), t.text);
+        let path = format!("Tuşlar, makrolar ve ışık: {}", crate::backup_path().display());
+        text(ui, c - vec2(0.0, 40.0), Align2::CENTER_CENTER, path, reg(14.0), t.mute);
+        let a = if self.connected { 1.0 } else { 0.4 };
+        if button(ui, "save", rect(c.x - 215.0, c.y - 12.0, 200.0, 44.0), 22.0, t.text.gamma_multiply(a), "Dosyaya kaydet", bold(14.0), t.panel) && self.connected {
+            self.save_backup();
+        }
+        if button(ui, "load", rect(c.x - 5.0, c.y - 12.0, 220.0, 44.0), 22.0, t.seg.gamma_multiply(a), "Dosyadan cihaza yükle", reg(14.0), t.text) && self.connected {
+            self.load_backup();
+        }
+        if let Some(l) = self.log.last() {
+            text(ui, c + vec2(0.0, 62.0), Align2::CENTER_CENTER, l, reg(14.0), t.mute);
+        }
+    }
+
+    // ================= Isik =================
+    fn light_panel(&mut self, ui: &mut Ui, t: Theme, x: f32) {
+        let panel = rect(x, 80.0, 1112.0, 936.0);
+        ui.painter().rect_filled(panel, 26.0, t.panel);
+        let cx = x + 44.0 + 200.0;
+        let h = 39.0 + 30.0 + 360.0 + 30.0 + 37.0 + 30.0 + 45.0;
+        let mut y = panel.center().y - h / 2.0;
+        if let Some(i) = segmented(ui, "target", cx, y, &["Genel renk", "Seçili tuş"], self.wheel_key as usize, (30.0, 10.0), (4.0, 2.0), (12.0, 9.0), t) {
+            self.wheel_key = i == 1;
+        }
+        y += 47.0 + 30.0;
+        let center = pos2(cx, y + 180.0);
+        pad::wheel(ui, center, |h, s| {
+            let c = egui::ecolor::Hsva::new(h, (s * 1.2).min(1.0), 1.0, 1.0).to_srgb();
+            Color32::from_rgb(c[0], c[1], c[2])
+        });
+        let chain = led_index(self.sel);
+        let current = self.light.map_or([0, 200, 255], |l| if self.wheel_key { l.keys[chain] } else { l.color });
+        let hsv = egui::ecolor::Hsva::from_srgb(current);
+        let mark = center + egui::Vec2::angled(hsv.h * std::f32::consts::TAU) * (150.0 * hsv.s);
+        ui.painter().circle_filled(mark, 14.0, Color32::from_black_alpha(90));
+        ui.painter().circle(mark, 12.0, Color32::from_rgb(current[0], current[1], current[2]), Stroke::new(3.0_f32, Color32::WHITE));
+        let r = ui.interact(rect(cx - 180.0, y, 360.0, 360.0), egui::Id::new("wheel"), Sense::click_and_drag());
+        if let (Some(p), Some(mut l)) = (r.interact_pointer_pos(), self.light) {
+            let d = p - center;
+            if r.is_pointer_button_down_on() || r.clicked() {
+                let h = (d.angle() / std::f32::consts::TAU).rem_euclid(1.0);
+                let rgb = egui::ecolor::Hsva::new(h, (d.length() / 150.0).min(1.0), 1.0, 1.0).to_srgb();
+                if self.wheel_key {
+                    l.keys[chain] = rgb;
+                    l.effect = 2;
+                } else {
+                    l.color = rgb;
+                    if matches!(l.effect, 0 | 4 | 5) {
+                        l.effect = 1;
+                    }
+                }
+                self.change_light(l);
+            }
+        }
+        y += 390.0;
+        let title = if self.light.is_none() {
+            "Cihaz bağlı değil".to_string()
+        } else if self.wheel_key {
+            format!("{} tuşu", self.key_name(self.layer, self.sel))
+        } else {
+            "Tüm cihaz".to_string()
+        };
+        text(ui, pos2(cx, y + 18.0), Align2::CENTER_CENTER, title, bold(28.0), t.text);
+        y += 67.0;
+        if button(ui, "applyall", rect(cx - 138.0, y, 276.0, 45.0), 22.0, t.seg, "Genel rengi tüm tuşlara uygula", reg(14.0), t.text) {
+            if let Some(mut l) = self.light {
+                l.keys = [l.color; rmk_types::lighting::LED_COUNT];
+                l.effect = 2;
+                self.change_light(l);
+            }
+        }
+        // efektler
+        let left = x + 44.0 + 400.0 + 56.0;
+        let top = panel.center().y - (30.0 + 18.0 + 3.0 * 92.0 + 2.0 * 12.0) / 2.0;
+        text(ui, pos2(left, top + 15.0), Align2::LEFT_CENTER, "Efekt", bold(22.0), t.text);
+        for (i, n) in MODES.iter().enumerate() {
+            let r = rect(left + (i % 4) as f32 * 147.0, top + 48.0 + (i / 4) as f32 * 104.0, 135.0, 92.0);
+            let on = self.light.is_some_and(|l| l.effect as usize == i);
+            let p = hit(ui, ("mode", i), r);
+            ui.painter().rect_filled(p.rect, 16.0, brighten(if on { t.on } else { t.seg }, p.glow));
+            if on {
+                ui.painter().rect_stroke(p.rect.shrink(1.0), 15.0, Stroke::new(2.0_f32, t.text));
+            }
+            swatch(ui, i, Rect::from_center_size(p.rect.center() - vec2(0.0, 13.0), vec2(70.0, 8.0) * p.scale));
+            text(ui, p.rect.center() + vec2(0.0, 13.0), Align2::CENTER_CENTER, n, reg(14.0 * p.scale), t.text);
+            if p.resp.clicked() {
+                if let Some(mut l) = self.light {
+                    l.effect = i as u8;
+                    self.change_light(l);
+                }
+            }
+        }
+    }
+
+    fn slider_card(&mut self, ui: &mut Ui, t: Theme, x: f32) {
+        let card = rect(x, 660.0, 624.0, 356.0);
+        ui.painter().rect_filled(card, 26.0, t.panel);
+        let inner = card.shrink2(vec2(34.0, 24.0));
+        let block = 26.0 + 24.0 + 18.0 + 34.0;
+        let mut y = inner.center().y - (2.0 * block + 18.0) / 2.0;
+        for (i, name) in ["Parlaklık", "Animasyon hızı"].iter().enumerate() {
+            y += 26.0;
+            let value = self.light.map_or(0, |l| if i == 0 { l.brightness } else { l.speed });
+            text(ui, pos2(inner.left(), y + 12.0), Align2::LEFT_CENTER, name, bold(18.0), t.text);
+            text(ui, pos2(inner.right(), y + 12.0), Align2::RIGHT_CENTER, value, reg(14.0), t.mute);
+            y += 42.0;
+            let bar = rect(inner.left(), y, inner.width(), 34.0);
+            ui.painter().rect_filled(bar, 12.0, t.seg);
+            let w = bar.width() * value as f32 / 255.0;
+            if w > 0.5 {
+                // cubugun yuvarlak seklinde kirpilan dolgu
+                ui.painter().with_clip_rect(rect(bar.left(), bar.top(), w, 34.0).intersect(ui.clip_rect())).rect_filled(bar, 12.0, t.text);
+            }
+            let r = ui.interact(bar, egui::Id::new(("slider", i)), Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+            if r.is_pointer_button_down_on() || r.clicked() {
+                if let (Some(p), Some(mut l)) = (r.interact_pointer_pos(), self.light) {
+                    let v = (((p.x - bar.left()) / bar.width()).clamp(0.0, 1.0) * 255.0).round() as u8;
+                    if i == 0 {
+                        l.brightness = v;
+                    } else {
+                        l.speed = v;
+                    }
+                    self.change_light(l);
+                }
+            }
+            y += 34.0 + 18.0;
+        }
+    }
+
+    // ================= Makrolar =================
+    fn macro_panel(&mut self, ui: &mut Ui, t: Theme, x: f32) {
+        let panel = rect(x, 80.0, 1112.0, 936.0);
+        ui.painter().rect_filled(panel, 26.0, t.panel);
+        let inner = panel.shrink(36.0);
+        let n = self.macro_text.len();
+        let ok = self.connected && n > 0;
+        let i = self.macro_sel.min(n.saturating_sub(1));
+        // M0..Mn
+        ui.painter().rect_filled(rect(inner.left(), inner.top(), inner.width(), 60.0), 14.0, t.seg);
+        // sabit genislikte sekmeler; sigmayanlar fare tekerlegiyle yana kaydirilir
+        const TAB: f32 = 82.0;
+        let strip = rect(inner.left() + 4.0, inner.top() + 4.0, inner.width() - 8.0, 52.0);
+        let max = (n as f32 * (TAB + 4.0) - 4.0 - strip.width()).max(0.0);
+        if ui.rect_contains_pointer(rect(inner.left(), inner.top(), inner.width(), 70.0)) {
+            let d = ui.input(|i| i.smooth_scroll_delta);
+            self.macro_scroll -= d.x + d.y;
+        }
+        self.macro_scroll = self.macro_scroll.clamp(0.0, max);
+        {
+            let tabs = layer(ui, strip, ui.opacity());
+            for k in 0..n {
+                let r = rect(strip.left() + k as f32 * (TAB + 4.0) - self.macro_scroll, strip.top(), TAB, 52.0);
+                if !r.intersects(strip) {
+                    continue;
+                }
+                let p = hit(&tabs, ("m", k), r);
+                tabs.painter().rect_filled(p.rect, 11.0, brighten(if k == i { t.on } else { CLEAR }, p.glow));
+                text(&tabs, p.rect.center() - vec2(0.0, 6.0), Align2::CENTER_CENTER, format!("M{k}"), bold(15.0 * p.scale), t.text);
+                if !self.macro_text[k].trim().is_empty() {
+                    tabs.painter().circle_filled(p.rect.center() + vec2(0.0, 13.0), 2.5, t.text);
+                }
+                if p.resp.clicked() {
+                    self.macro_sel = k;
+                }
+            }
+        }
+        // konum cubugu (suruklenebilir)
+        if max > 0.0 {
+            let track = rect(inner.left(), inner.top() + 66.0, inner.width(), 5.0);
+            let thumb_w = track.width() * strip.width() / (strip.width() + max);
+            let r = ui.interact(track.expand2(vec2(0.0, 5.0)), egui::Id::new("mbar"), Sense::click_and_drag());
+            if r.is_pointer_button_down_on() {
+                if let Some(p) = r.interact_pointer_pos() {
+                    self.macro_scroll = ((p.x - track.left() - thumb_w / 2.0) / (track.width() - thumb_w)).clamp(0.0, 1.0) * max;
+                }
+            }
+            let x = track.left() + (track.width() - thumb_w) * self.macro_scroll / max;
+            ui.painter().rect_filled(track, 2.5, t.seg);
+            ui.painter().rect_filled(rect(x, track.top(), thumb_w, 5.0), 2.5, t.mute);
+        }
+        let mut y = inner.top() + 82.0;
+        let title = if n == 0 { "Makrolar".to_string() } else { format!("M{i}") };
+        let r = text(ui, pos2(inner.left(), y + 17.0), Align2::LEFT_CENTER, title, bold(26.0), t.text);
+        let dirty = self.macro_text != self.macro_saved;
+        let status = match (&self.macro_err, ok, dirty) {
+            (Some(e), _, _) => e.as_str(),
+            (_, false, _) => "",
+            (_, _, true) => "Cihaza yazılmamış değişiklik var",
+            _ => "Cihazla aynı",
+        };
+        text(ui, pos2(r.right() + 14.0, y + 20.0), Align2::LEFT_CENTER, status, reg(14.0), if self.macro_err.is_some() { RED } else { t.mute });
+        y += 56.0;
+        // adimlar
+        let actions_y = inner.bottom() - 44.0;
+        let adds_y = actions_y - 22.0 - 48.0;
+        let area = Rect::from_min_max(pos2(inner.left(), y), pos2(inner.right(), adds_y - 22.0));
+        ui.painter().rect_filled(area, 18.0, t.bg);
+        let mut lines: Vec<String> = self.macro_text.get(i).map(|s| s.lines().map(str::to_string).collect()).unwrap_or_default();
+        let before = lines.clone();
+        let mut op: Option<(usize, i32)> = None;
+        if lines.is_empty() {
+            let msg = if ok { "Bu makro boş. Aşağıdan ilk adımı ekle." } else { "Makro okunamadı: cihaz bağlı mı?" };
+            text(ui, area.min + vec2(20.0, 28.0), Align2::LEFT_CENTER, msg, reg(14.0), t.mute);
+        }
+        let grid = area.shrink(20.0);
+        scroll(ui, grid, "steps", |ui| {
+            let origin = ui.cursor().min;
+            let (mut x, mut y) = (0.0, 0.0);
+            for (k, line) in lines.iter_mut().enumerate() {
+                let (cmd, arg) = line.split_once(' ').unwrap_or((line.as_str(), ""));
+                let (cmd, arg) = (cmd.to_string(), arg.to_string());
+                let name = match cmd.as_str() {
+                    "tap" => "Bas-bırak",
+                    "down" => "Basılı tut",
+                    "up" => "Bırak",
+                    "delay" => "Bekle, ms",
+                    "text" => "Metin yaz",
+                    _ => "Ham veri",
+                };
+                let w = if cmd == "text" { 240.0 } else { 160.0 };
+                if x + w > grid.width() {
+                    x = 0.0;
+                    y += 100.0;
+                }
+                let card = Rect::from_min_size(origin + vec2(x, y), vec2(w, 82.0));
+                ui.painter().rect_filled(card.translate(vec2(0.0, 3.0)), 14.0, Color32::from_black_alpha(89));
+                ui.painter().rect_filled(card, 14.0, t.cap);
+                text(ui, card.min + vec2(10.0, 22.0), Align2::LEFT_CENTER, name, reg(12.0), t.mute);
+                for (b, (sym, d)) in [("‹", -1), ("›", 1), ("×", 0)].iter().enumerate() {
+                    let r = rect(card.right() - 80.0 + b as f32 * 24.0, card.top() + 10.0, 22.0, 24.0);
+                    if button(ui, ("step", k, b), r, 6.0, CLEAR, sym, reg(16.0), t.text) {
+                        op = Some((k, *d));
+                    }
+                }
+                // tus adlari okunakli gosterilir ("Enter"), vial metninde KC_ENT olarak saklanir
+                let is_key = matches!(cmd.as_str(), "tap" | "down" | "up");
+                let id = egui::Id::new(("arg", i, k));
+                let editing = ui.memory(|m| m.has_focus(id));
+                // yazarken kutudaki metin oldugu gibi korunur ("Enter" yazarken "E" tusa donusmesin)
+                let buf = id.with("buf");
+                let typed: Option<String> = if editing { ui.data(|d| d.get_temp(buf)) } else { None };
+                let shown = typed.unwrap_or_else(|| match keycodes::parse(&arg) {
+                    Some(c) if is_key => keycodes::legend(c).0,
+                    _ => arg.clone(),
+                });
+                let mut value = shown.clone();
+                let r = rect(card.left() + 10.0, card.top() + 40.0, w - 20.0, 34.0);
+                let hint = if cmd == "text" { "Yazılacak metin" } else { "" };
+                let changed = input(ui, ("arg", i, k), r, &mut value, hint, bold(15.0), t).changed();
+                ui.data_mut(|d| d.insert_temp(buf, value.clone()));
+                if changed {
+                    let stored = match keycodes::by_name(&value) {
+                        Some(c) if is_key => keycodes::format(c),
+                        _ => value,
+                    };
+                    *line = format!("{cmd} {stored}");
+                }
+                x += w + 14.0;
+            }
+            ui.allocate_exact_size(vec2(grid.width(), y + 90.0), Sense::hover());
+        });
+        if let Some((k, d)) = op {
+            if d == 0 {
+                lines.remove(k);
+            } else if let Some(j) = k.checked_add_signed(d as isize).filter(|j| *j < lines.len()) {
+                lines.swap(k, j);
+            }
+        }
+        let w = (inner.width() - 4.0 * 8.0) / 5.0;
+        for (k, (label, tpl)) in [("+ Bas-bırak", "tap KC_ENT"), ("+ Basılı tut", "down KC_LSFT"), ("+ Bırak", "up KC_LSFT"), ("+ Bekle, ms", "delay 50"), ("+ Metin yaz", "text ")].iter().enumerate() {
+            let r = rect(inner.left() + k as f32 * (w + 8.0), adds_y, w, 48.0);
+            if button(ui, ("add", k), r, 12.0, t.seg, label, reg(14.0), t.text) && ok {
+                lines.push(tpl.to_string());
+            }
+        }
+        if ok && lines != before {
+            self.macro_text[i] = lines.join("\n");
+        }
+        if button(ui, "massign", rect(inner.left(), actions_y, 150.0, 44.0), 22.0, t.seg, "Seçili tuşa ata", reg(14.0), t.text) && ok {
+            self.assign(0x7700 + i as u16);
+        }
+        let write = if ok && dirty { 1.0 } else { 0.4 };
+        if button(ui, "write", rect(inner.right() - 140.0, actions_y, 140.0, 44.0), 22.0, t.text.gamma_multiply(write), "Cihaza yaz", bold(14.0), t.panel) && ok {
+            self.write_macros();
+        }
+        if button(ui, "reread", rect(inner.right() - 350.0, actions_y, 200.0, 44.0), 22.0, t.seg, "Cihazdan yeniden oku", reg(14.0), t.text) {
+            self.macro_err = None;
+            self.macro_text = self.macro_saved.clone();
+            let _ = self.cmd.send(crate::device::Cmd::ReadAll);
+        }
+    }
+
+    // ================= Tus testi =================
+    fn test_tab(&mut self, ui: &mut Ui, t: Theme) {
+        let c = W / 2.0;
+        text(ui, pos2(c, 116.0), Align2::CENTER_CENTER, "Tuş testi", bold(24.0), t.text);
+        text(ui, pos2(c, 154.0), Align2::CENTER_CENTER, "Parlayan tuş şu an basılı, kehribar yazı daha önce basıldı.", reg(14.0), t.mute);
+        let warn = if !self.connected {
+            "Cihaz bağlı değil."
+        } else if self.old_firmware {
+            "Pad firmware'i eski: tuşlar bilgisayara gitmeye devam eder. 1.3.0 UF2 yükle."
+        } else {
+            ""
+        };
+        text(ui, pos2(c, 180.0), Align2::CENTER_CENTER, warn, reg(14.0), RED);
+        self.pad(ui, pos2(c - 300.0, 196.0), true);
+        let pressed: Vec<String> = (0..17).filter(|&i| self.pressed(i)).map(|i| self.key_name(self.layer, i)).collect();
+        let pressed = if pressed.is_empty() { "-".to_string() } else { pressed.join(", ") };
+        text(ui, pos2(c, 808.0), Align2::CENTER_CENTER, format!("Basılı: {pressed}"), reg(14.0), t.mute);
+        if button(ui, "reset", rect(c - 45.0, 836.0, 90.0, 41.0), 20.0, t.seg, "Sıfırla", reg(14.0), t.text) {
+            self.seen = [false; 17];
+        }
+    }
+
+    fn confirm_dialog(&mut self, ui: &mut Ui, t: Theme) {
+        let all = rect(0.0, 0.0, W, H);
+        ui.interact(all, egui::Id::new("veil"), Sense::click_and_drag());
+        ui.painter().rect_filled(all, 0.0, Color32::from_black_alpha(153));
+        let card = Rect::from_center_size(all.center(), vec2(520.0, 230.0));
+        ui.painter().rect_filled(card, 26.0, t.panel);
+        text(ui, card.min + vec2(30.0, 44.0), Align2::LEFT_CENTER, "Tuş testi", bold(24.0), t.text);
+        let g = ui.painter().layout(
+            "Test sırasında pad bilgisayara hiçbir tuş göndermez. Tuş atamaları, makrolar ve pluginler çalışmaz. Devam edilsin mi?".into(),
+            reg(14.0),
+            t.mute,
+            460.0,
+        );
+        ui.painter().galley(card.min + vec2(30.0, 76.0), g, t.mute);
+        if button(ui, "no", Rect::from_min_size(card.max - vec2(286.0, 72.0), vec2(96.0, 42.0)), 21.0, t.seg, "Vazgeç", reg(14.0), t.text) {
+            self.confirm_test = false;
+        }
+        if button(ui, "yes", Rect::from_min_size(card.max - vec2(180.0, 72.0), vec2(150.0, 42.0)), 21.0, t.text, "Onayla ve gir", bold(14.0), t.panel) {
+            self.confirm_test = false;
+            self.seen = [false; 17];
+            self.tab = 1;
+        }
+    }
+
+    // ================= Pluginler =================
+    fn plugins_tab(&mut self, ui: &mut Ui, t: Theme) {
+        let (x, w) = ((W - 720.0) / 2.0, 720.0);
+        text(ui, pos2(x, 124.0), Align2::LEFT_CENTER, "Pluginler", bold(24.0), t.text);
+        let (folder, fw) = pill(ui, "folder", x + w, 104.0, "Klasörü aç", t.seg, t.text, 20.0, 41.0);
+        let (reload, _) = pill(ui, "reload", x + w - fw - 10.0, 104.0, "Yeniden yükle", t.seg, t.text, 20.0, 41.0);
+        if folder {
+            self.plugins.open_dir();
+        }
+        if reload {
+            self.reload_plugins();
+        }
+        text(ui, pos2(x, 164.0), Align2::LEFT_CENTER, format!("Klasör: {}", self.plugins.dir.display()), reg(13.0), t.mute);
+        let mut toggle = None;
+        scroll(ui, Rect::from_min_max(pos2(x, 182.0), pos2(x + w + 14.0, H - 16.0)), "plugins", |ui| {
+            ui.spacing_mut().item_spacing.y = 14.0;
+            if let Some(e) = &self.plugins.last_error {
+                ui.colored_label(RED, e);
+            }
+            if self.plugins.plugins.is_empty() {
+                ui.label(egui::RichText::new("Plugin yok. Klasörü aç, içine plugin'i koy ve Yeniden yükle'ye bas.").color(t.mute));
+            }
+            for (n, p) in self.plugins.plugins.iter().enumerate() {
+                let on = !self.plugins.disabled.contains(&p.name);
+                egui::Frame::none().fill(t.panel).rounding(14.0).show(ui, |ui| {
+                    ui.set_width(w);
+                    let (head, _) = ui.allocate_exact_size(vec2(w, 70.0), Sense::hover());
+                    let pr = hit(ui, ("plug", n), head);
+                    let r = pr.rect;
+                    text(ui, pos2(r.left() + 20.0, r.top() + 25.0), Align2::LEFT_CENTER, &p.name, bold(16.0), t.text);
+                    text(ui, pos2(r.left() + 20.0, r.top() + 48.0), Align2::LEFT_CENTER, &p.description, reg(14.0), t.mute);
+                    switch(ui, pos2(r.right() - 66.0, r.center().y - 13.0), on, t);
+                    if pr.resp.clicked() {
+                        toggle = Some((p.name.clone(), !on));
+                    }
+                    let error = p.error();
+                    if p.hotkeys.is_empty() && p.settings.is_empty() && error.is_none() {
+                        return;
+                    }
+                    ui.spacing_mut().item_spacing.y = 8.0;
+                    let line = |ui: &mut Ui, color: Color32, s: String| {
+                        ui.horizontal(|ui| {
+                            ui.add_space(20.0);
+                            ui.label(egui::RichText::new(s).size(13.0).color(color));
+                        });
+                    };
+                    for h in &p.hotkeys {
+                        match &h.error {
+                            None => line(ui, GREEN, format!("● {}", h.label)),
+                            Some(e) => line(ui, RED, format!("● {}: {e}", h.label)),
+                        }
+                    }
+                    for def in &p.settings {
+                        let Some(value) = p.get_setting(&def.key) else { continue };
+                        let label = def.label.clone().unwrap_or_else(|| def.key.clone());
+                        let (row, _) = ui.allocate_exact_size(vec2(w, 36.0), Sense::hover());
+                        text(ui, pos2(row.left() + 20.0, row.center().y), Align2::LEFT_CENTER, label, reg(14.0), t.text);
+                        let field = rect(row.right() - 300.0, row.top(), 280.0, 36.0);
+                        use crate::plugins::SettingValue as V;
+                        match value {
+                            V::Str(mut v) => {
+                                if input(ui, ("set", n, &def.key), field, &mut v, "", reg(14.0), t).changed() {
+                                    p.set_setting(&def.key, V::Str(v));
+                                }
+                            }
+                            V::Num(v) => {
+                                // yazarken "1." gibi ara degerler bozulmasin
+                                let id = egui::Id::new(("set", n, &def.key));
+                                let buf = id.with("buf");
+                                let mut s: String = ui.data(|d| d.get_temp(buf)).filter(|_| ui.memory(|m| m.has_focus(id))).unwrap_or_else(|| v.to_string());
+                                if input(ui, ("set", n, &def.key), field, &mut s, "", reg(14.0), t).changed() {
+                                    if let Ok(v) = s.replace(',', ".").parse() {
+                                        p.set_setting(&def.key, V::Num(v));
+                                    }
+                                }
+                                ui.data_mut(|d| d.insert_temp(buf, s));
+                            }
+                            V::Bool(v) => {
+                                let at = pos2(row.right() - 66.0, row.center().y - 13.0);
+                                let pr = hit(ui, ("set", n, &def.key), Rect::from_min_size(at, vec2(46.0, 26.0)));
+                                switch(ui, pr.rect.min, v, t);
+                                if pr.resp.clicked() {
+                                    p.set_setting(&def.key, V::Bool(!v));
+                                }
+                            }
+                        }
+                    }
+                    if let Some(e) = error {
+                        line(ui, RED, e);
+                    }
+                    ui.add_space(8.0);
+                });
+            }
+            ui.label(egui::RichText::new("Plugin tuşlarını Tuşlar sekmesindeki User kategorisinden ata.").color(t.mute));
+        });
+        if let Some((name, on)) = toggle {
+            self.toggle_plugin(name, on);
+        }
+    }
+
+    // ================= Ayarlar =================
+    fn settings_tab(&mut self, ui: &mut Ui, t: Theme) {
+        let (x, w) = ((W - 720.0) / 2.0, 720.0);
+        scroll(ui, Rect::from_min_max(pos2(x, 64.0), pos2(x + w + 14.0, H)), "settings", |ui| {
+            ui.spacing_mut().item_spacing.y = 14.0;
+            ui.add_space(26.0);
+            let line = |ui: &mut Ui, h: f32| ui.allocate_exact_size(vec2(w, h), Sense::hover()).0;
+            let r = line(ui, 34.0);
+            text(ui, r.left_center(), Align2::LEFT_CENTER, "Ayarlar", bold(24.0), t.text);
+            let r = line(ui, 55.0);
+            for (i, (light, n)) in [(false, "Antrasit (koyu)"), (true, "Gri (açık)")].iter().enumerate() {
+                let b = rect(r.left() + i as f32 * 365.0, r.top(), 355.0, 55.0);
+                if button(ui, ("th", i), b, 14.0, if self.settings.light_theme == *light { t.on } else { t.seg }, n, reg(14.0), t.text) {
+                    self.set_theme(*light);
+                }
+            }
+            let tray_hint = if self.tray.is_some() { "Pencere kapansa da uygulama açık kalır" } else { "Tepsi ikonu oluşturulamadı; pencere kapatılınca uygulama kapanır" };
+            let opts = [
+                ("Ayrıntılı süre logları", "Her http isteğini kaydeder", self.settings.debug_log),
+                ("Windows ile birlikte başlat", "Sistem tepsisinde gizli açılır", self.autostart),
+                ("Kapatınca tepside çalışsın", tray_hint, self.settings.close_to_tray),
+            ];
+            for (i, (name, hint, on)) in opts.into_iter().enumerate() {
+                let r = line(ui, 70.0);
+                let p = hit(ui, ("opt", i), r);
+                ui.painter().rect_filled(p.rect, 14.0, brighten(t.panel, p.glow));
+                text(ui, pos2(p.rect.left() + 20.0, p.rect.top() + 25.0), Align2::LEFT_CENTER, name, bold(16.0), t.text);
+                text(ui, pos2(p.rect.left() + 20.0, p.rect.top() + 48.0), Align2::LEFT_CENTER, hint, reg(14.0), t.mute);
+                switch(ui, pos2(p.rect.right() - 66.0, p.rect.center().y - 13.0), on, t);
+                if p.resp.clicked() {
+                    self.set_option(i, !on);
+                }
+            }
+            let r = line(ui, 32.0);
+            text(ui, r.left_bottom() - vec2(0.0, 10.0), Align2::LEFT_CENTER, "Sürüm", bold(18.0), t.text);
+            self.version_rows(ui, t, w);
+        });
+    }
+
+    fn version_rows(&mut self, ui: &mut Ui, t: Theme, w: f32) {
+        use update::State;
+        let fw = crate::device::FIRMWARE.load(Ordering::SeqCst);
+        let state = self.updater.state();
+        let (mut app_new, mut fw_new, mut msg, mut color) = (None, None, String::new(), AMBER);
+        let mut info = "";
+        match &state {
+            State::Idle => {}
+            State::Checking => info = "Denetleniyor…",
+            State::Checked(l) => {
+                info = "Güncel";
+                app_new = l.app.as_ref().map(|f| f.version.clone());
+                fw_new = update::firmware_due(l).map(|f| f.version.clone());
+                if let Some(f) = l.firmware.as_ref().filter(|f| self.connected && fw < update::MIN_AUTO && update::code(&f.version).is_some_and(|v| fw < v)) {
+                    msg = format!("Bu pad firmware'i uygulamadan güncellenemez. {} UF2'yi bir kez BOOTSEL ile elle yükle.", f.version);
+                }
+            }
+            State::Working(s) => msg = s.clone(),
+            State::Done { message, .. } => (msg, color) = (message.clone(), GREEN),
+            State::Error(e) => (msg, color) = (e.clone(), RED),
+        }
+        let fw_text = match (self.connected, fw) {
+            (false, _) => "Cihaz bağlı değil".to_string(),
+            (true, 0) => "Sürüm okunamadı".to_string(),
+            (true, v) => format!("Sürüm {}", update::text(v)),
+        };
+        let rows = [("Uygulama", format!("Sürüm {}", env!("CARGO_PKG_VERSION")), app_new), ("Macropad yazılımı", fw_text, fw_new)];
+        let mut start = false;
+        for (i, (name, version, new)) in rows.into_iter().enumerate() {
+            let r = ui.allocate_exact_size(vec2(w, 70.0), Sense::hover()).0;
+            ui.painter().rect_filled(r, 14.0, t.panel);
+            text(ui, pos2(r.left() + 20.0, r.top() + 25.0), Align2::LEFT_CENTER, name, bold(16.0), t.text);
+            text(ui, pos2(r.left() + 20.0, r.top() + 48.0), Align2::LEFT_CENTER, version, reg(14.0), t.mute);
+            let (right, label, c) = match &new {
+                Some(v) => (r.right() - 140.0, format!("Yeni sürüm var: {v}"), AMBER),
+                None => (r.right() - 20.0, info.to_string(), GREEN),
+            };
+            text(ui, pos2(right, r.center().y), Align2::RIGHT_CENTER, label, reg(14.0), c);
+            if new.is_some() && button(ui, ("vup", i), rect(r.right() - 124.0, r.center().y - 20.0, 104.0, 40.0), 20.0, t.text, "Güncelle", bold(14.0), t.panel) {
+                start = true;
+            }
+        }
+        if start {
+            self.start_update(&ui.ctx().clone());
+        }
+        if !msg.is_empty() {
+            ui.label(egui::RichText::new(msg).color(color));
+        }
+        let r = ui.allocate_exact_size(vec2(w, 41.0), Sense::hover()).0;
+        let mut x = r.left();
+        let mut next = |ui: &Ui, id: &str, label: &str| {
+            let bw = width(ui, label, reg(14.0)) + 40.0;
+            let clicked = button(ui, id, rect(x, r.top(), bw, 41.0), 20.0, t.seg, label, reg(14.0), t.text);
+            x += bw + 10.0;
+            clicked
+        };
+        let restart = matches!(state, State::Done { restart: true, .. });
+        if restart && next(ui, "restart", "Yeniden başlat") {
+            match std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--guncellendi").spawn()) {
+                Ok(_) => self.quit_app(ui.ctx()),
+                Err(e) => self.log.push(format!("Yeniden başlatılamadı: {e}")),
+            }
+        }
+        if !restart && !matches!(state, State::Working(_)) && next(ui, "check", "Güncellemeleri denetle") {
+            self.updater.check(ui.ctx());
+        }
+        if next(ui, "logs", if self.show_log { "Kaydı gizle" } else { "Kaydı göster" }) {
+            self.show_log = !self.show_log;
+        }
+        if self.show_log {
+            egui::Frame::none().fill(t.panel).rounding(14.0).inner_margin(14.0).show(ui, |ui| {
+                ui.set_width(w - 28.0);
+                egui::ScrollArea::vertical().id_salt("log").max_height(240.0).stick_to_bottom(true).show(ui, |ui| {
+                    ui.set_width(w - 28.0);
+                    for l in &self.log {
+                        ui.label(egui::RichText::new(l).monospace().size(12.0).color(t.text));
+                    }
+                });
+            });
+        }
+        ui.add_space(30.0);
+    }
+}
+
+fn swatch(ui: &Ui, mode: usize, r: Rect) {
+    let rainbow: &[(f32, u32)] = &[(0.0, 0xff3333), (0.25, 0xffdd33), (0.5, 0x33ff66), (0.75, 0x33ccff), (1.0, 0xaa44ff)];
+    let stops: &[(f32, u32)] = match mode {
+        0 => &[(0.0, 0x555555), (1.0, 0x555555)],
+        1 => &[(0.0, 0x22ccff), (1.0, 0x22ccff)],
+        2 => &[(0.0, 0xff5555), (0.33, 0xff5555), (0.331, 0x55ff88), (0.66, 0x55ff88), (0.661, 0x5599ff), (1.0, 0x5599ff)],
+        3 => &[(0.0, 0x111111), (0.5, 0x22ccff), (1.0, 0x111111)],
+        4 | 5 => rainbow,
+        6 => &[(0.0, 0x333333), (0.4, 0x333333), (0.5, 0xffffff), (0.6, 0x333333), (1.0, 0x333333)],
+        _ => &[(0.0, 0x111111), (1.0, 0x33ff66)],
+    };
+    let mut mesh = egui::epaint::Mesh::default();
+    for (i, &(x, c)) in stops.iter().enumerate() {
+        let px = r.left() + 2.0 + x * (r.width() - 4.0);
+        mesh.colored_vertex(pos2(px, r.top()), hex(c));
+        mesh.colored_vertex(pos2(px, r.bottom()), hex(c));
+        if i > 0 {
+            let b = (i as u32 - 1) * 2;
+            mesh.add_triangle(b, b + 1, b + 2);
+            mesh.add_triangle(b + 2, b + 1, b + 3);
+        }
+    }
+    // yuvarlak uclar
+    ui.painter().circle_filled(pos2(r.left() + 3.0, r.center().y), r.height() / 2.0, hex(stops[0].1));
+    ui.painter().circle_filled(pos2(r.right() - 3.0, r.center().y), r.height() / 2.0, hex(stops[stops.len() - 1].1));
+    ui.painter().add(Shape::mesh(mesh));
+}
+
+/// v17 menu ikonlari (24x24 SVG yollari)
+fn icon(ui: &Ui, i: usize, o: egui::Pos2, scale: f32, color: Color32) {
+    let lines: &[&[(f32, f32)]] = match i {
+        0 => &[&[(3., 6.), (21., 6.), (21., 18.), (3., 18.), (3., 6.)], &[(7., 10.), (7.3, 10.)], &[(11., 10.), (11.3, 10.)], &[(15., 10.), (15.3, 10.)], &[(8., 14.), (16., 14.)]],
+        1 => &[&[(9., 7.), (4., 12.), (9., 17.)], &[(15., 7.), (20., 12.), (15., 17.)]],
+        2 => &[&[(12., 3.), (12., 5.)], &[(12., 19.), (12., 21.)], &[(3., 12.), (5., 12.)], &[(19., 12.), (21., 12.)], &[(6., 6.), (7.5, 7.5)], &[(16.5, 16.5), (18., 18.)], &[(18., 6.), (16.5, 7.5)], &[(7.5, 16.5), (6., 18.)]],
+        _ => &[&[(12., 4.), (12., 15.)], &[(7., 10.), (12., 15.), (17., 10.)], &[(5., 20.), (19., 20.)]],
+    };
+    let at = |(x, y): (f32, f32)| o + vec2(12.0, 12.0) + vec2(x - 12.0, y - 12.0) * scale;
+    for l in lines {
+        ui.painter().add(Shape::line(l.iter().map(|&p| at(p)).collect(), Stroke::new(1.7 * scale, color)));
+    }
+    if i == 2 {
+        ui.painter().circle_stroke(at((12., 12.)), 4.0 * scale, Stroke::new(1.7 * scale, color));
+    }
+}

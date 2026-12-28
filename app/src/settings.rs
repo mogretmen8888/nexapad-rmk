@@ -35,11 +35,17 @@ pub struct Settings {
     /// Alt tus listesi / klavye yerlesiminin boyutu, 0.7 - 1.6
     #[serde(default = "one")]
     pub kb_scale: f32,
+    /// Pluginler sekmesinde kapatilan pluginler
+    #[serde(default)]
+    pub disabled_plugins: Vec<String>,
+    /// Ayrintili sure loglari
+    #[serde(default)]
+    pub debug_log: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { light_theme: false, close_to_tray: true, monitor_app: String::new(), logo_key: false, anim: 0, bmp_fw: false, pad_scale: 1.0, kb_scale: 1.0 }
+        Self { light_theme: false, close_to_tray: true, monitor_app: String::new(), logo_key: false, anim: 0, bmp_fw: false, pad_scale: 1.0, kb_scale: 1.0, disabled_plugins: Vec::new(), debug_log: false }
     }
 }
 

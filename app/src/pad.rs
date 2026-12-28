@@ -1,0 +1,261 @@
+//! v17'nin 3D macropad'i: ayni izdusum (egim .3, derinlik 1500) ve ayni olculer.
+use crate::paint::*;
+use crate::App;
+use eframe::egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Shape, Stroke, Ui, Vec2};
+use std::time::Instant;
+
+/// Tus basma animasyonu (v17 hit)
+#[derive(Clone, Copy)]
+pub struct Anim {
+    start: Instant,
+    up: Option<Instant>,
+    pub mouse: bool,
+}
+
+impl Anim {
+    pub fn new(mouse: bool) -> Self {
+        Self { start: Instant::now(), up: None, mouse }
+    }
+    pub fn release(&mut self) {
+        self.up.get_or_insert_with(Instant::now);
+    }
+    /// (cokme miktari, halka ilerlemesi, bitti mi)
+    pub fn value(&self) -> (f32, bool) {
+        let now = Instant::now();
+        let min = self.start + std::time::Duration::from_millis(70);
+        match self.up.map(|u| u.max(min)) {
+            Some(r) if now >= r => {
+                let d = now.duration_since(r).as_secs_f32() * 1000.0;
+                ((-d / 95.0).exp() * (d / 48.0).cos(), d > 420.0)
+            }
+            _ => {
+                let x = (now.duration_since(self.start).as_secs_f32() * 1000.0 / 70.0).min(1.0);
+                (1.0 - (1.0 - x).powi(3), false)
+            }
+        }
+    }
+}
+
+/// tus konumu: (sutun, satir, genislik, yukseklik) - layout::KEYS sirasiyla
+const POS: [(f32, f32, f32, f32); 17] = [
+    (0., 0., 1., 1.), (1., 0., 1., 1.), (2., 0., 1., 1.), (3., 0., 1., 1.),
+    (0., 1., 1., 1.), (1., 1., 1., 1.), (2., 1., 1., 1.), (3., 1., 1., 2.),
+    (0., 2., 1., 1.), (1., 2., 1., 1.), (2., 2., 1., 1.),
+    (0., 3., 1., 1.), (1., 3., 1., 1.), (2., 3., 1., 1.), (3., 3., 1., 2.),
+    (0., 4., 2., 1.), (2., 4., 1., 1.),
+];
+
+struct Proj {
+    origin: Pos2,
+}
+
+impl Proj {
+    fn point(&self, x: f32, y: f32, z: f32) -> Pos2 {
+        let (sa, ca) = 0.3f32.sin_cos();
+        let k = 1500.0 / (1500.0 - (y * sa + z * ca));
+        // v17: 600x590 kutu, scale(.95) merkezden
+        let p = vec2(300.0 + x * k, 290.0 + (y * ca - z * sa) * k);
+        self.origin + vec2(300.0, 295.0) + (p - vec2(300.0, 295.0)) * 0.95
+    }
+    fn path(&self, ring: &[(f32, f32)], z: f32) -> Vec<Pos2> {
+        ring.iter().map(|&(x, y)| self.point(x, y, z)).collect()
+    }
+}
+
+fn ring(x: f32, y: f32, w: f32, h: f32, r: f32) -> Vec<(f32, f32)> {
+    [(x + w - r, y + r, -90.0f32), (x + w - r, y + h - r, 0.0), (x + r, y + h - r, 90.0), (x + r, y + r, 180.0)]
+        .iter()
+        .flat_map(|&(cx, cy, a0)| {
+            [0.0f32, 30.0, 60.0, 90.0].map(|d| {
+                let q = (a0 + d).to_radians();
+                (cx + r * q.cos(), cy + r * q.sin())
+            })
+        })
+        .collect()
+}
+
+/// yan yuzler: arkadan one dogru, isik yonune gore tonlanmis
+fn solid(ui: &Ui, pr: &Proj, lo: &[(f32, f32)], zlo: f32, hi: &[(f32, f32)], zhi: f32, base: [f32; 3]) {
+    let n = lo.len();
+    let mut faces: Vec<(f32, [Pos2; 4], Color32)> = (0..n)
+        .map(|i| {
+            let j = (i + 1) % n;
+            let (p, q) = (lo[i], lo[j]);
+            let (nx, ny) = (q.1 - p.1, p.0 - q.0);
+            let l = (nx * nx + ny * ny).sqrt().max(1e-3);
+            let m = 1.0 + 0.22 * (-nx / l) - 0.18 * (ny / l);
+            let c = base.map(|v| (v * m).clamp(0.0, 255.0) as u8);
+            let quad = [pr.point(p.0, p.1, zlo), pr.point(q.0, q.1, zlo), pr.point(hi[j].0, hi[j].1, zhi), pr.point(hi[i].0, hi[i].1, zhi)];
+            (p.1 + q.1, quad, Color32::from_rgb(c[0], c[1], c[2]))
+        })
+        .collect();
+    faces.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (_, quad, color) in faces {
+        // ince cizgi dikis yerlerini kapatir
+        let mut m = eframe::egui::epaint::Mesh::default();
+        for p in quad {
+            m.colored_vertex(p, color);
+        }
+        m.add_triangle(0, 1, 2);
+        m.add_triangle(0, 2, 3);
+        ui.painter().add(Shape::mesh(m));
+        for k in 0..4 {
+            if quad[k].distance(quad[(k + 1) % 4]) > 0.5 {
+                ui.painter().line_segment([quad[k], quad[(k + 1) % 4]], Stroke::new(0.6_f32, color));
+            }
+        }
+    }
+}
+
+fn mix(a: Color32, b: [f32; 3], q: f32) -> [f32; 3] {
+    let a = [a.r(), a.g(), a.b()];
+    std::array::from_fn(|i| a[i] as f32 * q + b[i] * (1.0 - q))
+}
+
+/// Uzun adlar alt satira gecer, gerekirse yazi kuculur (v17 wrap)
+fn wrap(name: &str, w: f32) -> (f32, Vec<String>) {
+    let mut fs = 15.0f32;
+    loop {
+        let max = (((w - 32.0) / (fs * 0.62)).floor() as usize).max(3);
+        let mut out = vec![String::new()];
+        for part in name.split_inclusive([' ', '+', '_', '(']) {
+            let mut p = part.to_string();
+            let last = out.last().unwrap();
+            if !last.is_empty() && format!("{last}{p}").trim_end().chars().count() > max {
+                out.push(String::new());
+            }
+            while p.trim_end().chars().count() > max {
+                *out.last_mut().unwrap() = p.chars().take(max).collect();
+                out.push(String::new());
+                p = p.chars().skip(max).collect();
+            }
+            out.last_mut().unwrap().push_str(&p);
+        }
+        if out.len() <= 3 || fs <= 10.0 {
+            out.truncate(4);
+            return (fs, out);
+        }
+        fs -= 1.0;
+    }
+}
+
+impl App {
+    /// min: v17'deki 600x590 kutunun sol ust kosesi. test: tus testi sayfasindaki kopya
+    pub fn pad(&mut self, ui: &mut Ui, min: Pos2, test: bool) {
+        let dark = !self.settings.light_theme;
+        let pr = Proj { origin: min };
+        let p = ui.painter().clone();
+        soft(ui, &pr.path(&ring(-196., -226., 392., 500., 30.), -40.), Color32::BLACK, 0.45, 30.0, false);
+        let outer = ring(-202., -248., 404., 496., 24.);
+        solid(ui, &pr, &outer, -30., &outer, 0., if dark { [44., 46., 52.] } else { [128., 132., 141.] });
+        let top = pr.path(&outer, 0.);
+        fill(ui, &top, if dark { hex(0x3a3d44) } else { hex(0xaeb2ba) }, Stroke::NONE);
+        // metal degrade
+        gradient(ui, &top, |v| {
+            let t = (v.x + v.y) / 2.0;
+            if t < 0.4 {
+                white((56.0 * (1.0 - t / 0.4)) as u8)
+            } else {
+                Color32::from_black_alpha((64.0 * (t - 0.4) / 0.6) as u8)
+            }
+        });
+        p.add(Shape::closed_line(top, Stroke::new(1.2_f32, white(71))));
+        fill(ui, &pr.path(&ring(-188., -234., 376., 468., 12.), 0.), hex(0x0c0d10), Stroke::new(3.0_f32, Color32::from_black_alpha(153)));
+
+        let rgb_on = self.light.is_some_and(|l| l.effect != 0 && l.brightness != 0);
+        let geo = |i: usize| {
+            let (c, r, w, h) = POS[i];
+            (-184.0 + c * 92.0, -230.0 + r * 92.0, w * 92.0 - 5.0, h * 92.0 - 5.0)
+        };
+        // isik haleleri tum tuslarin altinda
+        for i in 0..17 {
+            let (x, y, w, h) = geo(i);
+            if let Some(c) = self.led(i) {
+                let a = if self.anims[i].is_some() { 1.0 } else if dark { 0.95 } else { 0.55 };
+                soft(ui, &pr.path(&ring(x - 1., y + 3., w + 10., h + 8., 18.), 0.), c, a * 0.75, 13.0, dark);
+            }
+        }
+        for i in 0..17 {
+            let (x, y, w, h) = geo(i);
+            let led = self.led(i);
+            let c = led.unwrap_or(hex(0x3a3a3a));
+            let on = if test { self.pressed(i) } else { self.sel == i };
+            let dn = self.anims[i].map_or(0.0, |a| a.value().0);
+            let lo = ring(x + 1., y + 1., w - 2., h - 2., 9.);
+            let hi = ring(x + 9. + dn, y + 5. + dn * 4., w - 18. - dn * 2., h - 17., 9.);
+            let z = 24.0 - dn * 14.0;
+            soft(ui, &pr.path(&ring(x + 5., y + 9., w - 6., h - 6., 12.), 1.), Color32::BLACK, 0.5, 9.0, false);
+            let side = if rgb_on { mix(c, [255.; 3], 0.96) } else if dark { [104., 106., 114.] } else { [196., 199., 205.] };
+            solid(ui, &pr, &lo, 2., &hi, z, side);
+            // alt golge / parlama degradesi
+            gradient(ui, &pr.path(&lo, 2.), |v| {
+                if v.y < 0.65 {
+                    Color32::from_black_alpha((36.0 * (1.0 - v.y / 0.65)) as u8)
+                } else {
+                    white((28.0 * (v.y - 0.65) / 0.35) as u8)
+                }
+            });
+            // yan yuzleri gradyan ortmesin diye kapak en son
+            let top = pr.path(&hi, z);
+            fill(ui, &top, if test && on { hex(0x55555a) } else { hex(0x1c1c1e) }, Stroke::NONE);
+            gradient(ui, &top, |v| {
+                let t = v.x * 0.3 + v.y * 0.85;
+                if t < 0.55 {
+                    Color32::from_black_alpha((41.0 * (1.0 - t / 0.55).clamp(0.0, 1.0)) as u8)
+                } else {
+                    white((28.0 * ((t - 0.55) / 0.45).min(1.0)) as u8)
+                }
+            });
+            let line = if on { Color32::WHITE } else if rgb_on && led.is_some() { c } else { white(41) };
+            p.add(Shape::closed_line(top, Stroke::new(if on { 2.5_f32 } else { 1.0 }, line)));
+            let name = self.key_name(self.layer, i);
+            let (fs, lines) = wrap(&name, w);
+            let base = pr.point(x + 19. + dn, y + 27. + dn * 4., z);
+            let color = if test && self.seen[i] { hex(0xffc15e) } else { Color32::WHITE };
+            for (n, l) in lines.iter().enumerate() {
+                // SVG y'si taban cizgisidir
+                text(ui, base + vec2(0.0, n as f32 * (fs + 1.0) * 0.95 + fs * 0.22), Align2::LEFT_BOTTOM, l.trim(), bold(fs * 0.95), color);
+            }
+        }
+        // dokunma alanlari
+        for i in 0..17 {
+            let (x, y, w, h) = geo(i);
+            let area = Rect::from_min_max(pr.point(x + 9., y + 5., 24.), pr.point(x + w - 9., y + h - 12., 24.));
+            let r = ui.interact(area, eframe::egui::Id::new(("pad", test, i)), eframe::egui::Sense::click());
+            if r.is_pointer_button_down_on() && self.anims[i].map_or(true, |a| a.up.is_some() && !r.clicked()) && ui.input(|i| i.pointer.primary_pressed()) {
+                self.anims[i] = Some(Anim::new(true));
+                if !test {
+                    self.sel = i;
+                }
+            }
+            if r.clicked() && !test {
+                self.sel = i;
+            }
+        }
+    }
+}
+
+/// renk carki: doygunluk merkezden 150px'te tam (v17 nokta yaricapi)
+pub fn wheel(ui: &Ui, center: Pos2, hsv: impl Fn(f32, f32) -> Color32) {
+    const SEG: u32 = 96;
+    const RINGS: u32 = 12;
+    let mut m = eframe::egui::epaint::Mesh::default();
+    for r in 0..=RINGS {
+        let f = r as f32 / RINGS as f32;
+        for s in 0..=SEG {
+            let h = s as f32 / SEG as f32;
+            let a = h * std::f32::consts::TAU;
+            m.colored_vertex(center + Vec2::angled(a) * (f * 180.0), hsv(h, f));
+        }
+    }
+    for r in 0..RINGS {
+        for s in 0..SEG {
+            let a = r * (SEG + 1) + s;
+            let b = a + SEG + 1;
+            m.add_triangle(a, b, a + 1);
+            m.add_triangle(a + 1, b, b + 1);
+        }
+    }
+    ui.painter().add(Shape::mesh(m));
+    ui.painter().circle_stroke(pos2(center.x, center.y), 180.0, Stroke::new(1.0_f32, Color32::from_black_alpha(60)));
+}

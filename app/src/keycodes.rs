@@ -558,3 +558,12 @@ pub fn caption(c: u16) -> Option<String> {
     };
     Some(t)
 }
+
+/// "Enter", "LShift", "A" ya da "KC_ENT" -> kod
+pub fn by_name(s: &str) -> Option<u16> {
+    let s = s.trim();
+    if s.is_empty() {
+        return None;
+    }
+    (4..=0xFFu16).find(|&c| format(c).starts_with("KC_") && legend(c).0.eq_ignore_ascii_case(s)).or_else(|| parse(s))
+}

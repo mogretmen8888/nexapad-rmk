@@ -28,17 +28,18 @@
 Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad eşlemesi ortada; atanabilir tuş kodları altta. Uygulama arayüzü yeni sürümlerde değişebilir.
 
 <p align="center">
-  <img src="assets/nexapad-rmk-1.8.0.jpg" alt="Nexapad RMK 1.8.0 tuş düzenleme ekranı" width="100%">
+  <img src="assets/nexapad-rmk-1.13.1.png" alt="Nexapad RMK 1.13.1 tuş düzenleme ekranı" width="100%">
 </p>
 
 ## Sürüm hakkında
 
-### v1.12.0
+### v1.13.1
 
-- Ana menü sola alındı; Macros ve Lighting açılınca pad yana kayıyor.
-- Lighting, Ayarlar ve Makro ekranları yeni tasarıma göre düzenlendi.
-- Pad üzerinden fırlayan çizgiler düzeltildi.
-- Firmware değişmedi.
+- Makro sekmeleri artık sıkışık değil; fare tekerleğiyle yana kaydırılıyor.
+- Arayüz v17 (Pudding) tasarımıyla baştan yazıldı; tamamen Rust (egui): 3D macropad, sol menü, kayan paneller, yeni ayar ve plugin sayfaları.
+- Padde basılan tuş ekrandaki macropad üzerinde de animasyonla basılıyor.
+- Pluginler tek tek açılıp kapatılabiliyor.
+- Firmware değişmedi (1.3.0).
 
 ### v1.11.0
 
@@ -101,7 +102,7 @@ cd firmware
 cargo build --release
 ```
 
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.12.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
+Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.13.1.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
 
 ## Donanım
 

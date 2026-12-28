@@ -202,6 +202,8 @@ pub struct PluginHost {
     /// true ise her nexapad.http cagrisinin suresi loglanir
     pub debug: Arc<AtomicBool>,
     pub last_error: Option<String>,
+    /// kapatilan pluginler: listelenir ama calistirilmaz, kisayol tutmaz
+    pub disabled: std::collections::HashSet<String>,
 }
 
 fn fcode(n: u16) -> Code {
@@ -240,7 +242,7 @@ fn hotkey_from_code(code: u16) -> HotKey {
 }
 
 impl PluginHost {
-    pub fn new() -> Self {
+    pub fn new(disabled: std::collections::HashSet<String>) -> Self {
         let data_dir = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(".")).join("NexapadRMK");
         // Pluginler Belgeler'den okunur (OneDrive'a tasinmis Belgeler de bulunur)
         let docs = ::dirs::document_dir().unwrap_or_else(|| data_dir.clone());
@@ -296,6 +298,7 @@ impl PluginHost {
             logs: Arc::new(Mutex::new(vec![])),
             debug: Arc::new(AtomicBool::new(false)),
             last_error,
+            disabled,
         };
         // Kisayol olaylarini arayuzden bagimsiz bir is parcaciginda plugin'lere dagit
         let router = h.router.clone();
@@ -425,7 +428,8 @@ impl PluginHost {
         let (tx, rx) = channel::<Msg>();
         let (ready_tx, ready_rx) = channel::<std::result::Result<(), String>>();
         let err = Arc::new(Mutex::new(None));
-        {
+        let off = self.disabled.contains(&m.name);
+        if !off {
             let args = ThreadArgs {
                 name: m.name.clone(),
                 dir: dir.to_path_buf(),
@@ -441,14 +445,16 @@ impl PluginHost {
             };
             std::thread::spawn(move || run_plugin(args));
         }
-        ready_rx
-            .recv_timeout(Duration::from_secs(10))
-            .map_err(|_| anyhow!("plugin zamaninda yuklenemedi (ana dosyada uzun is var mi?)"))?
-            .map_err(|e| anyhow!(e))?;
+        if !off {
+            ready_rx
+                .recv_timeout(Duration::from_secs(10))
+                .map_err(|_| anyhow!("plugin zamaninda yuklenemedi (ana dosyada uzun is var mi?)"))?
+                .map_err(|e| anyhow!(e))?;
+        }
 
         let mut statuses = vec![];
         // eski yontem: hotkeys = ["F13"]
-        for s in m.hotkeys.clone().unwrap_or_default() {
+        for s in m.hotkeys.clone().unwrap_or_default().into_iter().filter(|_| !off) {
             match s.parse::<HotKey>() {
                 Ok(hk) => {
                     let e = self.try_register(hk, &m.name, &s, None, &tx);
@@ -461,9 +467,11 @@ impl PluginHost {
         let mut actions = vec![];
         for a in &m.actions {
             let code = self.alloc_slot(&format!("{}::{}", m.name, a.id));
-            let hk = hotkey_from_code(code);
-            let e = self.try_register(hk, &m.name, &a.name, Some(a.id.clone()), &tx);
-            statuses.push(HotkeyStatus { label: format!("eylem: {}", a.name), error: e });
+            if !off {
+                let hk = hotkey_from_code(code);
+                let e = self.try_register(hk, &m.name, &a.name, Some(a.id.clone()), &tx);
+                statuses.push(HotkeyStatus { label: format!("eylem: {}", a.name), error: e });
+            }
             actions.push(ActionInfo {
                 plugin: m.name.clone(),
                 id: a.id.clone(),
@@ -482,7 +490,7 @@ impl PluginHost {
             values,
             settings_path,
             err,
-            tx: Some(tx),
+            tx: (!off).then_some(tx),
         })
     }
 
