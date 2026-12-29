@@ -33,6 +33,13 @@ Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad
 
 ## Sürüm hakkında
 
+### v1.13.2
+
+- Güncelleyiciyi denemek için küçük bir sürüm.
+- Pad firmware’i 1.3.1: Yılan efektinin kuyruğu 4 LED’den 6 LED’e uzadı.
+- Gökkuşağı efektinde renk geçişi daha yumuşak.
+- Firmware, uygulamadaki Güncelle düğmesiyle yüklenir (pad’de 1.3.0 veya üstü olmalı).
+
 ### v1.13.1
 
 - Makro sekmeleri artık sıkışık değil; fare tekerleğiyle yana kaydırılıyor.
@@ -102,7 +109,7 @@ cd firmware
 cargo build --release
 ```
 
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.13.1.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
+Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.13.2.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
 
 ## Donanım
 

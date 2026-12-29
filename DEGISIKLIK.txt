@@ -1,5 +1,4 @@
-- Arayuz v17 tasarimiyla baston yazildi (tamamen Rust).
-- Padde basilan tus ekranda animasyonla basiliyor.
-- Pluginler tek tek acilip kapatilabiliyor.
-- Makro sekmeleri fare tekerlegiyle yana kaydiriliyor.
-- Firmware degismedi.
+﻿- Güncelleyiciyi denemek için küçük bir sürüm.
+- Pad firmware’i 1.3.1: Yılan efektinin kuyruğu 4 LED’den 6 LED’e uzadı.
+- Gökkuşağı efektinde renk geçişi daha yumuşak.
+- Firmware, uygulamadaki Güncelle düğmesiyle yüklenir (pad’de 1.3.0 veya üstü olmalı).
