@@ -43,6 +43,16 @@ struct App {
     old_firmware: bool,
     confirm_test: bool,
     test_sent: Option<Instant>,
+    lock: Option<Result<(), String>>,
+    macro_raw: bool,
+    /// silinmeyi bekleyen favori (ustunde carpi var)
+    preset_del: Option<usize>,
+    /// kaydiricilarin ekrandaki degeri (0-100), hedefe kayar; NaN: henuz cizilmedi
+    slider_shown: [f32; 2],
+    /// suruklenen makro adimi: (makro, adim, tutulan nokta)
+    step_drag: Option<(usize, usize, egui::Vec2)>,
+    /// adim kartlarinin o anki yeri (kayma animasyonu)
+    step_pos: (usize, Vec<egui::Vec2>),
     light: Option<Lighting>,
     light_dirty: Option<Instant>,
     preview: [[u8; 3]; 17],
@@ -73,7 +83,12 @@ struct App {
     hide_first: bool,
     tab: usize,
     menu: usize,
-    sel: usize,
+    /// secili tus; bos arka plana tiklayinca None
+    sel: Option<usize>,
+    /// bos (widget olmayan) yere basilan nokta; panelin ustunde degilse secim kalkar
+    bg_press: Option<egui::Pos2>,
+    /// bu karede cizilen panellerin alanlari
+    solid: Vec<Rect>,
     matrix: Vec<bool>,
     seen: [bool; 17],
     anims: [Option<pad::Anim>; 17],
@@ -129,6 +144,12 @@ impl App {
             old_firmware: false,
             confirm_test: false,
             test_sent: None,
+            lock: None,
+            macro_raw: false,
+            preset_del: None,
+            slider_shown: [f32::NAN; 2],
+            step_drag: None,
+            step_pos: (0, vec![]),
             light: None,
             light_dirty: None,
             preview: [[0; 3]; 17],
@@ -159,7 +180,9 @@ impl App {
             hide_first,
             tab: 0,
             menu: 0,
-            sel: 0,
+            sel: Some(0),
+            bg_press: None,
+            solid: vec![],
             matrix: vec![false; vial::ROWS * vial::COLS],
             seen: [false; 17],
             anims: [None; 17],
@@ -198,7 +221,8 @@ impl App {
         if !self.connected {
             return;
         }
-        let k = &layout::KEYS[self.sel];
+        let Some(sel) = self.sel else { return };
+        let k = &layout::KEYS[sel];
         self.keymap[idx(self.layer, k.row, k.col)] = code;
         self.input = keycodes::format(code);
         let _ = self.cmd.send(Cmd::SetKey { layer: self.layer as u8, row: k.row as u8, col: k.col as u8, code });
@@ -262,6 +286,7 @@ impl App {
         while let Ok(e) = self.evt.try_recv() {
             match e {
                 Evt::Vsys(v) => self.vsys = v,
+                Evt::Lock(r) => self.lock = Some(r),
                 Evt::Firmware(v) => self.old_firmware = v.map_or(true, |v| v < update::MIN_AUTO),
                 // kullanici su an ayarliyorsa uzerine yazma
                 Evt::Lighting(l) => {
@@ -273,6 +298,7 @@ impl App {
                     if !c {
                         self.matrix.fill(false);
                         self.light = None;
+                        self.lock = None;
                     }
                     self.connected = c;
                 }
@@ -447,6 +473,14 @@ impl eframe::App for App {
             && !self.quitting.load(Ordering::SeqCst)
         {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            // tepside gizliyken pad kilitli kalmasin
+            if self.tab == 1 {
+                self.tab = 0;
+                self.test_sent = None;
+                self.lock = None;
+                let _ = self.cmd.send(Cmd::TestMode(false));
+            }
+            self.confirm_test = false;
             self.win.hide();
         }
 
@@ -486,6 +520,7 @@ impl eframe::App for App {
                 let _ = self.cmd.send(Cmd::TestMode(true));
             }
         } else if self.test_sent.take().is_some() {
+            self.lock = None;
             let _ = self.cmd.send(Cmd::TestMode(false));
         }
 
@@ -508,6 +543,12 @@ impl eframe::App for App {
             // tasarim koordinatlari (0,0)'dan baslasin diye katman kaydirilir
             let id = ui.layer_id();
             ui.ctx().set_transform_layer(id, egui::emath::TSTransform::from_translation(offset));
+            // tasarimin disindaki siyah kenarlar da "arka plan" sayilir
+            let all = Rect::from_min_size(egui::Pos2::ZERO - offset, ui.max_rect().size());
+            ui.set_clip_rect(all);
+            // ilk eklenen widget en altta kalir: dugme, kutu ve tuslar onceligi alir
+            let bg = ui.interact(all, egui::Id::new("bg"), egui::Sense::click());
+            self.bg_press = if bg.clicked() { bg.interact_pointer_pos() } else { None };
             ui.set_clip_rect(Rect::from_min_size(egui::Pos2::ZERO, vec2(paint::W, paint::H)));
             self.draw(ui);
         });

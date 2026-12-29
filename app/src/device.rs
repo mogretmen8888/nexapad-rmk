@@ -31,6 +31,8 @@ pub enum Evt {
     Vsys(Option<u16>),
     Firmware(Option<u16>),
     Lighting(Option<rmk_types::lighting::Lighting>),
+    /// tus testi kilidi: Ok = pad onayladi, Err = kurulamadi
+    Lock(Result<(), String>),
 }
 
 type Emit = Box<dyn Fn(Evt)>;
@@ -74,7 +76,23 @@ async fn session(rx: &mut UnboundedReceiver<Cmd>, emit: &Emit) -> Result<()> {
         }
         emit(Evt::Connected(true));
         read_all(&client, caps.max_macros, emit).await?;
-        while let Some(cmd) = rx.recv().await {
+        // Tus testi kilidi arayuzun cizim hizina bagli kalmasin diye burada yenilenir
+        // (firmware 1,5 sn yenilenmezse kilidi kendisi acar).
+        let mut testing = false;
+        let mut renew = tokio::time::interval(Duration::from_millis(300));
+        renew.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            let cmd = tokio::select! {
+                biased;
+                _ = renew.tick(), if testing => Cmd::TestMode(true),
+                cmd = rx.recv() => match cmd {
+                    Some(cmd) => cmd,
+                    None => break,
+                },
+            };
+            if let Cmd::TestMode(on) = cmd {
+                testing = on;
+            }
             if let Err(e) = handle(&client, caps.max_macros, cmd, emit).await {
                 emit(Evt::Log(format!("Hata: {e:#}")));
                 read_all(&client, caps.max_macros, emit).await?; // arayuzu cihazla esitle
@@ -178,9 +196,12 @@ async fn handle(c: &Client, macros: u8, cmd: Cmd, emit: &Emit) -> Result<()> {
                 emit(Evt::Lighting(Some(l)));
             }
         }
-        // eski firmware bu komutu bilmez (arayuz ayrica uyarir)
+        // eski firmware bu komutu bilmez: hata arayuzde gosterilir, oturum bozulmaz
         Cmd::TestMode(on) => {
-            let _ = c.set_test_mode(on).await;
+            let r = c.set_test_mode(on).await;
+            if on {
+                emit(Evt::Lock(r.map_err(|e| e.to_string())));
+            }
         }
         Cmd::MatrixPoll => {
             let s = c.get_matrix_state().await?;

@@ -83,13 +83,13 @@ impl Leds {
                     scale(l.color, tri)
                 }
                 // gokkusagi dalgasi
-                4 => wheel(t.wrapping_add(i as u8 * 10)),
+                4 => wheel(t.wrapping_add(i as u8 * 15)),
                 // renk dongusu
                 5 => wheel(t),
                 // basinca parla
                 6 => scale(l.color, self.heat[i] as u32),
                 // yilan
-                7 => scale(l.color, match (head + 17 - i) % 17 { 0 => 255, 1 => 150, 2 => 90, 3 => 50, 4 => 25, 5 => 10, _ => 0 }),
+                7 => scale(l.color, match (head + 17 - i) % 17 { 0 => 255, 1 => 120, 2 => 50, 3 => 20, _ => 0 }),
                 _ => [0; 3],
             };
             *px = scale(color, l.brightness as u32 * MAX_LEVEL / 255);

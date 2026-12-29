@@ -149,6 +149,9 @@ impl App {
         let outer = ring(-202., -248., 404., 496., 24.);
         solid(ui, &pr, &outer, -30., &outer, 0., if dark { [44., 46., 52.] } else { [128., 132., 141.] });
         let top = pr.path(&outer, 0.);
+        if !test {
+            self.solid.push(Rect::from_points(&top));
+        }
         fill(ui, &top, if dark { hex(0x3a3d44) } else { hex(0xaeb2ba) }, Stroke::NONE);
         // metal degrade
         gradient(ui, &top, |v| {
@@ -179,7 +182,7 @@ impl App {
             let (x, y, w, h) = geo(i);
             let led = self.led(i);
             let c = led.unwrap_or(hex(0x3a3a3a));
-            let on = if test { self.pressed(i) } else { self.sel == i };
+            let on = if test { self.pressed(i) } else { self.sel == Some(i) };
             let dn = self.anims[i].map_or(0.0, |a| a.value().0);
             let lo = ring(x + 1., y + 1., w - 2., h - 2., 9.);
             let hi = ring(x + 9. + dn, y + 5. + dn * 4., w - 18. - dn * 2., h - 17., 9.);
@@ -225,11 +228,11 @@ impl App {
             if r.is_pointer_button_down_on() && self.anims[i].map_or(true, |a| a.up.is_some() && !r.clicked()) && ui.input(|i| i.pointer.primary_pressed()) {
                 self.anims[i] = Some(Anim::new(true));
                 if !test {
-                    self.sel = i;
+                    self.sel = Some(i);
                 }
             }
             if r.clicked() && !test {
-                self.sel = i;
+                self.sel = Some(i);
             }
         }
     }

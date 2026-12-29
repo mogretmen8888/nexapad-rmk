@@ -5,6 +5,8 @@ use eframe::egui::{self, pos2, vec2, Align2, Color32, Rect, Sense, Shape, Stroke
 use std::sync::atomic::Ordering;
 
 const MODES: [&str; 8] = ["Kapalı", "Tek renk", "Tuş başına", "Nefes", "Gökkuşağı", "Renk döngüsü", "Basınca parla", "Yılan"];
+/// favori renk siniri (8'li iki sira)
+const MAX_PRESETS: usize = 16;
 const CATS: [(Cat, &str); 8] = [
     (Cat::Basic, "Basic"), (Cat::IsoJis, "ISO/JIS"), (Cat::Layers, "Layers"), (Cat::Quantum, "Quantum"),
     (Cat::Backlight, "Işık"), (Cat::Media, "App, Media, Mouse"), (Cat::User, "User"), (Cat::Macro, "Macro"),
@@ -72,6 +74,7 @@ impl App {
     pub fn draw(&mut self, ui: &mut Ui) {
         let t = theme(self.settings.light_theme);
         ui.painter().rect_filled(rect(0.0, 0.0, W, H), 0.0, t.bg);
+        self.solid.clear();
         self.header(ui, t);
         match self.tab {
             0 => self.keys_tab(ui, t),
@@ -81,6 +84,13 @@ impl App {
         }
         if self.confirm_test {
             self.confirm_dialog(ui, t);
+        }
+        // siyah arka plana tiklama secimi birakir; panel ve kasa ici birakmaz
+        if let Some(p) = self.bg_press.take() {
+            if self.tab == 0 && !self.confirm_test && !self.solid.iter().any(|r| r.contains(p)) {
+                self.sel = None;
+                ui.ctx().request_repaint();
+            }
         }
     }
 
@@ -109,6 +119,7 @@ impl App {
         if old {
             text(ui, pos2(28.0, 52.0), Align2::LEFT_CENTER, "Pad firmware'i eski: 1.3.0 UF2 yükle", reg(12.0), RED);
         }
+        self.solid.push(rect(W / 2.0 - 210.0, 14.0, 420.0, 39.0));
         if let Some(i) = segmented(ui, "tabs", W / 2.0, 14.0, &["Tuşlar", "Tuş testi", "Pluginler", "Ayarlar"], self.tab, (18.0, 7.0), (3.0, 2.0), (11.0, 8.0), t) {
             self.set_tab(i);
         }
@@ -170,6 +181,10 @@ impl App {
             let mut l = layer(ui, rect(100.0, 64.0, W - 100.0, H - 64.0), show_macro);
             self.macro_panel(&mut l, t, x);
         }
+        if self.menu != 2 {
+            self.preset_del = None;
+            self.slider_shown = [f32::NAN; 2];
+        }
         self.menu_bar(ui, t);
     }
 
@@ -192,6 +207,9 @@ impl App {
         let h = 10.0 + 31.0 + 4.0 * 43.0 + 6.0;
         let top = 64.0 + (568.0 - h) / 2.0;
         ui.painter().rect_filled(rect(128.0, top, 240.0, h), 18.0, t.panel);
+        if ui.is_enabled() {
+            self.solid.push(rect(128.0, top, 240.0, h));
+        }
         text(ui, pos2(150.0, top + 26.0), Align2::LEFT_CENTER, "Katmanlar", reg(14.0), t.mute);
         for l in 0..LAYERS {
             let kind = if l == 0 {
@@ -205,23 +223,23 @@ impl App {
             }
         }
         // secili tus
-        let card = rect(W - 268.0, 64.0 + 134.0, 240.0, 300.0);
+        let card = rect(W - 268.0, 64.0 + 154.0, 240.0, 260.0);
         ui.painter().rect_filled(card, 18.0, t.panel);
+        if ui.is_enabled() {
+            self.solid.push(card);
+        }
         let x = card.left() + 22.0;
         let mut y = card.top() + 22.0;
         text(ui, pos2(x, y), Align2::LEFT_TOP, "Seçili tuş", reg(14.0), t.mute);
         y += 33.0;
-        let name = self.key_name(self.layer, self.sel);
-        let name = if name.is_empty() { "Boş".to_string() } else { name };
+        let name = match self.sel {
+            Some(i) => Some(self.key_name(self.layer, i)).filter(|n| !n.is_empty()).unwrap_or_else(|| "Boş".to_string()),
+            None => "—".to_string(),
+        };
         let size = (40.0 * (196.0 / width(ui, &name, bold(40.0))).min(1.0)).max(16.0);
         text(ui, pos2(x, y + 26.0), Align2::LEFT_CENTER, &name, bold(size), t.text);
         y += 67.0;
-        let led = self.led(self.sel);
-        ui.painter().circle_filled(pos2(x + 13.0, y + 13.0), 13.0, led.unwrap_or(hex(0x777777)));
-        let lt = led.map_or("LED kapalı".to_string(), |c| format!("Canlı LED #{:02x}{:02x}{:02x}", c.r(), c.g(), c.b()));
-        text(ui, pos2(x + 36.0, y + 13.0), Align2::LEFT_CENTER, lt, reg(14.0), t.text);
-        y += 40.0;
-        let (_, sub) = self.legend_at(self.layer, self.sel);
+        let sub = self.sel.map_or_else(String::new, |i| self.legend_at(self.layer, i).1.to_string());
         let hold = sub.strip_prefix("tut: ").unwrap_or("yok");
         text(ui, pos2(x, y + 12.0), Align2::LEFT_CENTER, format!("Basılı tutunca: {hold}"), reg(14.0), t.text);
         y += 39.0;
@@ -236,6 +254,9 @@ impl App {
     fn bottom_panel(&mut self, ui: &mut Ui, t: Theme) {
         let panel = Rect::from_min_max(pos2(128.0, 632.0), pos2(W - 28.0, H - 16.0));
         ui.painter().rect_filled(panel, 22.0, t.panel);
+        if ui.is_enabled() {
+            self.solid.push(panel);
+        }
         if self.menu == 3 {
             return self.save_panel(ui, t, panel);
         }
@@ -476,12 +497,114 @@ impl App {
     }
 
     // ================= Isik =================
+    /// Rengi secili hedefe (genel renk ya da secili tus) uygular
+    fn pick_color(&mut self, rgb: [u8; 3]) {
+        let Some(mut l) = self.light else { return };
+        if self.wheel_key {
+            let Some(sel) = self.sel else { return };
+            l.keys[led_index(sel)] = rgb;
+            l.effect = 2;
+        } else {
+            l.color = rgb;
+            if matches!(l.effect, 0 | 4 | 5) {
+                l.effect = 1;
+            }
+        }
+        self.change_light(l);
+    }
+
+    /// Favori renkler: sol tik uygular, sag tik siler, + o anki rengi ekler. bottom: alt kenar
+    fn presets(&mut self, ui: &mut Ui, t: Theme, cx: f32, bottom: f32, current: [u8; 3]) {
+        const D: f32 = 36.0;
+        const STEP: f32 = 46.0;
+        let count = self.settings.color_presets.len();
+        let cells = (count + 1).min(MAX_PRESETS);
+        let rows = cells.div_ceil(8);
+        let top = bottom - rows as f32 * STEP;
+        text(ui, pos2(cx, top - 14.0), Align2::CENTER_CENTER, "Favoriler  (+ ekle, sağ tık sonra × ile sil)", reg(14.0), t.mute);
+        let (mut pick, mut arm, mut remove, mut add) = (None, None, None, false);
+        for i in 0..cells {
+            let in_row = (cells - i / 8 * 8).min(8);
+            let left = cx - (in_row as f32 * STEP - (STEP - D)) / 2.0;
+            let r = rect(left + (i % 8) as f32 * STEP, top + (i / 8) as f32 * STEP, D, D);
+            let p = hit(ui, ("preset", i), r);
+            let c = p.rect.center();
+            let radius = p.rect.width() / 2.0;
+            if i < count {
+                let v = &self.settings.color_presets[i];
+                let channel = |n: usize| v.get(n).copied().unwrap_or(0);
+                let (r, g, b, level, speed) = (channel(0), channel(1), channel(2), v.get(3).copied(), v.get(4).copied());
+                let pct = |v: u8| (v as u32 * 100 + 127) / 255;
+                let armed = self.preset_del == Some(i);
+                if armed {
+                    p.resp.clone().on_hover_text("Silmek için tekrar tıkla");
+                } else if let Some(level) = level {
+                    let mut tip = format!("Parlaklık {}", pct(level));
+                    if let Some(speed) = speed {
+                        tip += &format!(", hız {}", pct(speed));
+                    }
+                    p.resp.clone().on_hover_text(tip);
+                }
+                ui.painter().circle(c, radius, Color32::from_rgb(r, g, b), Stroke::new(2.0_f32, t.seg));
+                if armed {
+                    ui.painter().circle(c, radius, Color32::from_black_alpha(150), Stroke::new(2.0_f32, RED));
+                    let k = radius * 0.38;
+                    for d in [vec2(k, k), vec2(k, -k)] {
+                        ui.painter().line_segment([c - d, c + d], Stroke::new(3.0_f32, Color32::WHITE));
+                    }
+                }
+                // ilk sag tik carpiyi gosterir, carpili daireye bir tik daha siler
+                if armed && (p.resp.clicked() || p.resp.secondary_clicked()) {
+                    remove = Some(i);
+                } else if p.resp.secondary_clicked() {
+                    arm = Some(i);
+                } else if p.resp.clicked() {
+                    pick = Some(([r, g, b], level, speed));
+                }
+            } else {
+                ui.painter().circle_filled(c, radius, brighten(t.seg, p.glow));
+                text(ui, c, Align2::CENTER_CENTER, "+", bold(22.0 * p.scale), t.text);
+                add = p.resp.clicked() && self.light.is_some();
+            }
+        }
+        // baska bir yere tiklamak silmeyi iptal eder
+        if arm.is_some() || ui.input(|i| i.pointer.any_click()) {
+            self.preset_del = arm;
+        }
+        if let Some((c, level, speed)) = pick {
+            self.pick_color(c);
+            if let Some(mut l) = self.light {
+                l.brightness = level.unwrap_or(l.brightness);
+                l.speed = speed.unwrap_or(l.speed);
+                self.change_light(l);
+            }
+        }
+        if let Some(i) = remove {
+            self.settings.color_presets.remove(i);
+            self.settings.save();
+        }
+        if let (true, Some(l)) = (add, self.light) {
+            let entry = vec![current[0], current[1], current[2], l.brightness, l.speed];
+            if !self.settings.color_presets.contains(&entry) {
+                self.settings.color_presets.push(entry);
+                self.settings.save();
+            }
+        }
+    }
+
     fn light_panel(&mut self, ui: &mut Ui, t: Theme, x: f32) {
         let panel = rect(x, 80.0, 1112.0, 936.0);
         ui.painter().rect_filled(panel, 26.0, t.panel);
+        self.solid.push(panel);
         let cx = x + 44.0 + 200.0;
         let h = 39.0 + 30.0 + 360.0 + 30.0 + 37.0 + 30.0 + 45.0;
-        let mut y = panel.center().y - h / 2.0;
+        // ustte favori renklere yer acmak icin sutun biraz asagida
+        let mut y = panel.center().y - h / 2.0 + 40.0;
+        // tus basina modda secim yoksa genel renk gosterilir
+        let chain = self.sel.map(led_index);
+        let per = self.wheel_key;
+        let current = self.light.map_or([0, 200, 255], |l| chain.filter(|_| per).map_or(l.color, |c| l.keys[c]));
+        self.presets(ui, t, cx, y - 16.0, current);
         if let Some(i) = segmented(ui, "target", cx, y, &["Genel renk", "Seçili tuş"], self.wheel_key as usize, (30.0, 10.0), (4.0, 2.0), (12.0, 9.0), t) {
             self.wheel_key = i == 1;
         }
@@ -491,35 +614,30 @@ impl App {
             let c = egui::ecolor::Hsva::new(h, (s * 1.2).min(1.0), 1.0, 1.0).to_srgb();
             Color32::from_rgb(c[0], c[1], c[2])
         });
-        let chain = led_index(self.sel);
-        let current = self.light.map_or([0, 200, 255], |l| if self.wheel_key { l.keys[chain] } else { l.color });
+        // favori tiklandiysa isaretci ayni karede guncellensin
+        let per = self.wheel_key;
+        let current = self.light.map_or([0, 200, 255], |l| chain.filter(|_| per).map_or(l.color, |c| l.keys[c]));
         let hsv = egui::ecolor::Hsva::from_srgb(current);
         let mark = center + egui::Vec2::angled(hsv.h * std::f32::consts::TAU) * (150.0 * hsv.s);
         ui.painter().circle_filled(mark, 14.0, Color32::from_black_alpha(90));
         ui.painter().circle(mark, 12.0, Color32::from_rgb(current[0], current[1], current[2]), Stroke::new(3.0_f32, Color32::WHITE));
         let r = ui.interact(rect(cx - 180.0, y, 360.0, 360.0), egui::Id::new("wheel"), Sense::click_and_drag());
-        if let (Some(p), Some(mut l)) = (r.interact_pointer_pos(), self.light) {
+        if let Some(p) = r.interact_pointer_pos() {
             let d = p - center;
             if r.is_pointer_button_down_on() || r.clicked() {
                 let h = (d.angle() / std::f32::consts::TAU).rem_euclid(1.0);
                 let rgb = egui::ecolor::Hsva::new(h, (d.length() / 150.0).min(1.0), 1.0, 1.0).to_srgb();
-                if self.wheel_key {
-                    l.keys[chain] = rgb;
-                    l.effect = 2;
-                } else {
-                    l.color = rgb;
-                    if matches!(l.effect, 0 | 4 | 5) {
-                        l.effect = 1;
-                    }
-                }
-                self.change_light(l);
+                self.pick_color(rgb);
             }
         }
         y += 390.0;
         let title = if self.light.is_none() {
             "Cihaz bağlı değil".to_string()
         } else if self.wheel_key {
-            format!("{} tuşu", self.key_name(self.layer, self.sel))
+            match self.sel {
+                Some(i) => format!("{} tuşu", self.key_name(self.layer, i)),
+                None => "Tuş seçilmedi".to_string(),
+            }
         } else {
             "Tüm cihaz".to_string()
         };
@@ -558,18 +676,30 @@ impl App {
     fn slider_card(&mut self, ui: &mut Ui, t: Theme, x: f32) {
         let card = rect(x, 660.0, 624.0, 356.0);
         ui.painter().rect_filled(card, 26.0, t.panel);
+        self.solid.push(card);
         let inner = card.shrink2(vec2(34.0, 24.0));
         let block = 26.0 + 24.0 + 18.0 + 34.0;
         let mut y = inner.center().y - (2.0 * block + 18.0) / 2.0;
         for (i, name) in ["Parlaklık", "Animasyon hızı"].iter().enumerate() {
             y += 26.0;
-            let value = self.light.map_or(0, |l| if i == 0 { l.brightness } else { l.speed });
+            // ekranda 0-100, cihazda 0-255
+            let raw = self.light.map_or(0, |l| if i == 0 { l.brightness } else { l.speed });
+            let target = ((raw as u32 * 100 + 127) / 255) as f32;
+            let dt = ui.input(|i| i.stable_dt.min(0.05));
+            let shown = &mut self.slider_shown[i];
+            if shown.is_nan() || (target - *shown).abs() < 0.5 {
+                *shown = target;
+            } else {
+                *shown += (target - *shown) * (1.0 - (-dt * 14.0).exp());
+                ui.ctx().request_repaint();
+            }
+            let value = *shown;
             text(ui, pos2(inner.left(), y + 12.0), Align2::LEFT_CENTER, name, bold(18.0), t.text);
-            text(ui, pos2(inner.right(), y + 12.0), Align2::RIGHT_CENTER, value, reg(14.0), t.mute);
+            text(ui, pos2(inner.right(), y + 12.0), Align2::RIGHT_CENTER, value.round() as u32, reg(14.0), t.mute);
             y += 42.0;
             let bar = rect(inner.left(), y, inner.width(), 34.0);
             ui.painter().rect_filled(bar, 12.0, t.seg);
-            let w = bar.width() * value as f32 / 255.0;
+            let w = bar.width() * value / 100.0;
             if w > 0.5 {
                 // cubugun yuvarlak seklinde kirpilan dolgu
                 ui.painter().with_clip_rect(rect(bar.left(), bar.top(), w, 34.0).intersect(ui.clip_rect())).rect_filled(bar, 12.0, t.text);
@@ -577,7 +707,9 @@ impl App {
             let r = ui.interact(bar, egui::Id::new(("slider", i)), Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
             if r.is_pointer_button_down_on() || r.clicked() {
                 if let (Some(p), Some(mut l)) = (r.interact_pointer_pos(), self.light) {
-                    let v = (((p.x - bar.left()) / bar.width()).clamp(0.0, 1.0) * 255.0).round() as u8;
+                    let pct = (((p.x - bar.left()) / bar.width()).clamp(0.0, 1.0) * 100.0).round() as u32;
+                    let v = ((pct * 255 + 50) / 100) as u8;
+                    self.slider_shown[i] = pct as f32;
                     if i == 0 {
                         l.brightness = v;
                     } else {
@@ -594,6 +726,7 @@ impl App {
     fn macro_panel(&mut self, ui: &mut Ui, t: Theme, x: f32) {
         let panel = rect(x, 80.0, 1112.0, 936.0);
         ui.painter().rect_filled(panel, 26.0, t.panel);
+        self.solid.push(panel);
         let inner = panel.shrink(36.0);
         let n = self.macro_text.len();
         let ok = self.connected && n > 0;
@@ -652,12 +785,21 @@ impl App {
             _ => "Cihazla aynı",
         };
         text(ui, pos2(r.right() + 14.0, y + 20.0), Align2::LEFT_CENTER, status, reg(14.0), if self.macro_err.is_some() { RED } else { t.mute });
+        let label = if self.macro_raw { "Adımlara dön" } else { "Metin olarak düzenle" };
+        if button(ui, "mraw", rect(inner.right() - 210.0, y, 210.0, 40.0), 20.0, if self.macro_raw { t.on } else { t.seg }, label, reg(14.0), t.text) {
+            self.macro_raw = !self.macro_raw;
+        }
         y += 56.0;
         // adimlar
         let actions_y = inner.bottom() - 44.0;
         let adds_y = actions_y - 22.0 - 48.0;
         let area = Rect::from_min_max(pos2(inner.left(), y), pos2(inner.right(), adds_y - 22.0));
         ui.painter().rect_filled(area, 18.0, t.bg);
+        if self.macro_raw {
+            self.macro_editor(ui, t, area, adds_y, i, ok);
+            self.macro_actions(ui, t, inner, actions_y, i, ok);
+            return;
+        }
         let mut lines: Vec<String> = self.macro_text.get(i).map(|s| s.lines().map(str::to_string).collect()).unwrap_or_default();
         let before = lines.clone();
         let mut op: Option<(usize, i32)> = None;
@@ -666,9 +808,74 @@ impl App {
             text(ui, area.min + vec2(20.0, 28.0), Align2::LEFT_CENTER, msg, reg(14.0), t.mute);
         }
         let grid = area.shrink(20.0);
+        const CARD_H: f32 = 82.0;
+        let width_of = |line: &str| if line.split(' ').next() == Some("text") { 240.0 } else { 160.0 };
+        // kartlarin siradaki yerleri (satir dolunca alta gecer)
+        let layout = |widths: &[f32]| -> Vec<egui::Vec2> {
+            let (mut x, mut y) = (0.0, 0.0);
+            widths
+                .iter()
+                .map(|&w| {
+                    if x > 0.0 && x + w > grid.width() {
+                        x = 0.0;
+                        y += 100.0;
+                    }
+                    let at = vec2(x, y);
+                    x += w + 14.0;
+                    at
+                })
+                .collect()
+        };
+        let (down, pointer, dt) = ui.input(|i| (i.pointer.primary_down(), i.pointer.latest_pos(), i.stable_dt.min(0.05)));
+        if self.step_drag.is_some_and(|(m, k, _)| !down || m != i || k >= lines.len()) {
+            self.step_drag = None;
+        }
         scroll(ui, grid, "steps", |ui| {
             let origin = ui.cursor().min;
-            let (mut x, mut y) = (0.0, 0.0);
+            // suruklenen kart siyah cercevenin disina cikamaz
+            let mut floating = None;
+            if let (Some((m, mut k, grab)), Some(p)) = (self.step_drag, pointer) {
+                let size = vec2(width_of(&lines[k]), CARD_H);
+                let min = pos2((p.x - grab.x).clamp(area.left(), area.right() - size.x), (p.y - grab.y).clamp(area.top(), area.bottom() - size.y));
+                let center = min + size / 2.0 - origin.to_vec2();
+                // kart hangi siraya birakilirsa merkeze en yakin duruyorsa oraya gecer
+                let mut others: Vec<f32> = lines.iter().map(|l| width_of(l)).collect();
+                others.remove(k);
+                let target = (0..lines.len())
+                    .map(|j| {
+                        let mut widths = others.clone();
+                        widths.insert(j, size.x);
+                        let at = layout(&widths)[j] + size / 2.0;
+                        (j, (at - center.to_vec2()).length_sq())
+                    })
+                    .min_by(|a, b| a.1.total_cmp(&b.1))
+                    .map_or(k, |x| x.0);
+                if target != k {
+                    let line = lines.remove(k);
+                    lines.insert(target, line);
+                    if k < self.step_pos.1.len() && target < self.step_pos.1.len() {
+                        let at = self.step_pos.1.remove(k);
+                        self.step_pos.1.insert(target, at);
+                    }
+                    k = target;
+                    self.step_drag = Some((m, k, grab));
+                }
+                // cercevenin ust/alt kenarina gelince liste kayar
+                if min.y + size.y >= area.bottom() - 8.0 {
+                    ui.scroll_with_delta(vec2(0.0, -600.0 * dt));
+                } else if min.y <= area.top() + 8.0 {
+                    ui.scroll_with_delta(vec2(0.0, 600.0 * dt));
+                }
+                floating = Some((k, Rect::from_min_size(min, size)));
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                ui.ctx().request_repaint();
+            }
+            let widths: Vec<f32> = lines.iter().map(|l| width_of(l)).collect();
+            let slots = layout(&widths);
+            if self.step_pos.0 != i || self.step_pos.1.len() != slots.len() {
+                self.step_pos = (i, slots.clone());
+            }
+            let ease = 1.0 - (-dt * 18.0).exp();
             for (k, line) in lines.iter_mut().enumerate() {
                 let (cmd, arg) = line.split_once(' ').unwrap_or((line.as_str(), ""));
                 let (cmd, arg) = (cmd.to_string(), arg.to_string());
@@ -680,12 +887,31 @@ impl App {
                     "text" => "Metin yaz",
                     _ => "Ham veri",
                 };
-                let w = if cmd == "text" { 240.0 } else { 160.0 };
-                if x + w > grid.width() {
-                    x = 0.0;
-                    y += 100.0;
+                let w = widths[k];
+                // tus adlari okunakli gosterilir ("Enter"), vial metninde KC_ENT olarak saklanir
+                let is_key = matches!(cmd.as_str(), "tap" | "down" | "up");
+                let readable = match keycodes::parse(&arg) {
+                    Some(c) if is_key => keycodes::legend(c).0,
+                    _ => arg.clone(),
+                };
+                if let Some((_, card)) = floating.filter(|f| f.0 == k) {
+                    // bos kalan yer; kartin kendisi en ustte sonradan cizilir
+                    let hole = Rect::from_min_size(origin + slots[k], vec2(w, CARD_H));
+                    ui.painter().rect_stroke(hole, 14.0, Stroke::new(1.5_f32, t.mute));
+                    self.step_pos.1[k] = card.min - origin;
+                    continue;
                 }
-                let card = Rect::from_min_size(origin + vec2(x, y), vec2(w, 82.0));
+                let gap = slots[k] - self.step_pos.1[k];
+                if gap.length() > 0.5 {
+                    self.step_pos.1[k] += gap * ease;
+                    ui.ctx().request_repaint();
+                } else {
+                    self.step_pos.1[k] = slots[k];
+                }
+                let card = Rect::from_min_size(origin + self.step_pos.1[k], vec2(w, CARD_H));
+                // once kartin kendisi: ustundeki dugmeler ve kutu onceligi alir
+                let body = ui.interact(card, egui::Id::new(("stepcard", i, k)), Sense::drag()).on_hover_cursor(egui::CursorIcon::Grab);
+                let mut grabbed = body.drag_started();
                 ui.painter().rect_filled(card.translate(vec2(0.0, 3.0)), 14.0, Color32::from_black_alpha(89));
                 ui.painter().rect_filled(card, 14.0, t.cap);
                 text(ui, card.min + vec2(10.0, 22.0), Align2::LEFT_CENTER, name, reg(12.0), t.mute);
@@ -695,18 +921,12 @@ impl App {
                         op = Some((k, *d));
                     }
                 }
-                // tus adlari okunakli gosterilir ("Enter"), vial metninde KC_ENT olarak saklanir
-                let is_key = matches!(cmd.as_str(), "tap" | "down" | "up");
                 let id = egui::Id::new(("arg", i, k));
                 let editing = ui.memory(|m| m.has_focus(id));
                 // yazarken kutudaki metin oldugu gibi korunur ("Enter" yazarken "E" tusa donusmesin)
                 let buf = id.with("buf");
                 let typed: Option<String> = if editing { ui.data(|d| d.get_temp(buf)) } else { None };
-                let shown = typed.unwrap_or_else(|| match keycodes::parse(&arg) {
-                    Some(c) if is_key => keycodes::legend(c).0,
-                    _ => arg.clone(),
-                });
-                let mut value = shown.clone();
+                let mut value = typed.unwrap_or(readable);
                 let r = rect(card.left() + 10.0, card.top() + 40.0, w - 20.0, 34.0);
                 let hint = if cmd == "text" { "Yazılacak metin" } else { "" };
                 let changed = input(ui, ("arg", i, k), r, &mut value, hint, bold(15.0), t).changed();
@@ -718,15 +938,65 @@ impl App {
                     };
                     *line = format!("{cmd} {stored}");
                 }
-                x += w + 14.0;
+                // yazilmiyorken kutudan da tutulabilir; tiklayinca yazmaya gecer
+                if !editing {
+                    let cover = ui.interact(r, egui::Id::new(("cover", i, k)), Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::Grab);
+                    if cover.clicked() {
+                        ui.memory_mut(|m| m.request_focus(id));
+                    }
+                    grabbed |= cover.drag_started();
+                }
+                if grabbed && ok {
+                    if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
+                        self.step_drag = Some((i, k, p - card.min));
+                        ui.memory_mut(|m| m.surrender_focus(id));
+                        ui.ctx().request_repaint();
+                    }
+                }
             }
-            ui.allocate_exact_size(vec2(grid.width(), y + 90.0), Sense::hover());
+            let bottom = slots.last().map_or(0.0, |s| s.y);
+            ui.allocate_exact_size(vec2(grid.width(), bottom + 90.0), Sense::hover());
         });
+        // tutulan kart: her seyin ustunde, hafif buyumus
+        if let (Some((_, k, grab)), Some(p)) = (self.step_drag, pointer) {
+            if let Some(line) = lines.get(k) {
+                let (cmd, arg) = line.split_once(' ').unwrap_or((line.as_str(), ""));
+                let name = match cmd {
+                    "tap" => "Bas-bırak",
+                    "down" => "Basılı tut",
+                    "up" => "Bırak",
+                    "delay" => "Bekle, ms",
+                    "text" => "Metin yaz",
+                    _ => "Ham veri",
+                };
+                let value = match keycodes::parse(arg) {
+                    Some(c) if matches!(cmd, "tap" | "down" | "up") => keycodes::legend(c).0,
+                    _ => arg.to_string(),
+                };
+                let size = vec2(width_of(line), CARD_H);
+                let min = pos2((p.x - grab.x).clamp(area.left(), area.right() - size.x), (p.y - grab.y).clamp(area.top(), area.bottom() - size.y));
+                let card = Rect::from_min_size(min, size);
+                let big = card.expand(3.0).intersect(area);
+                let painter = ui.painter().with_clip_rect(area.intersect(ui.clip_rect()));
+                painter.rect_filled(big.translate(vec2(0.0, 8.0)), 16.0, Color32::from_black_alpha(120));
+                painter.rect_filled(big, 16.0, brighten(t.cap, 0.4));
+                painter.text(card.min + vec2(10.0, 22.0), Align2::LEFT_CENTER, name, reg(12.0), t.mute);
+                let field = rect(card.left() + 10.0, card.top() + 40.0, size.x - 20.0, 34.0);
+                painter.rect_filled(field, 9.0, t.seg);
+                painter.with_clip_rect(field.intersect(painter.clip_rect())).text(field.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, value, bold(15.0), t.text);
+            }
+        }
         if let Some((k, d)) = op {
             if d == 0 {
                 lines.remove(k);
+                if k < self.step_pos.1.len() {
+                    self.step_pos.1.remove(k);
+                }
             } else if let Some(j) = k.checked_add_signed(d as isize).filter(|j| *j < lines.len()) {
                 lines.swap(k, j);
+                if k.max(j) < self.step_pos.1.len() {
+                    self.step_pos.1.swap(k, j);
+                }
             }
         }
         let w = (inner.width() - 4.0 * 8.0) / 5.0;
@@ -738,7 +1008,42 @@ impl App {
         }
         if ok && lines != before {
             self.macro_text[i] = lines.join("\n");
+            self.macro_err = None;
         }
+        self.macro_actions(ui, t, inner, actions_y, i, ok);
+    }
+
+    /// Makroyu satir satir ham metin olarak duzenler
+    fn macro_editor(&mut self, ui: &mut Ui, t: Theme, area: Rect, help_y: f32, i: usize, ok: bool) {
+        if !ok {
+            text(ui, area.min + vec2(20.0, 28.0), Align2::LEFT_CENTER, "Makro okunamadı: cihaz bağlı mı?", reg(14.0), t.mute);
+            return;
+        }
+        let inside = area.shrink(16.0);
+        let mut changed = false;
+        let value = &mut self.macro_text[i];
+        scroll(ui, inside, "raw", |ui| {
+            let edit = egui::TextEdit::multiline(value)
+                .id(egui::Id::new(("rawmacro", i)))
+                .frame(false)
+                .font(egui::FontId::monospace(18.0))
+                .text_color(t.text)
+                .hint_text(egui::RichText::new("down KC_LCTL\ntap KC_C\nup KC_LCTL").color(t.mute))
+                .desired_width(inside.width() - 12.0)
+                .desired_rows(20);
+            changed = ui.add(edit).changed();
+        });
+        if changed {
+            self.macro_err = None;
+        }
+        text(ui, pos2(area.left(), help_y + 12.0), Align2::LEFT_CENTER, "Her satıra bir adım:  tap KC_ENT  ·  down KC_LSFT  ·  up KC_LSFT  ·  delay 50  ·  text merhaba", reg(14.0), t.mute);
+        if let Err(e) = crate::vial::parse_macro_text(&self.macro_text[i]) {
+            text(ui, pos2(area.left(), help_y + 38.0), Align2::LEFT_CENTER, format!("{e:#}"), reg(14.0), RED);
+        }
+    }
+
+    fn macro_actions(&mut self, ui: &mut Ui, t: Theme, inner: Rect, actions_y: f32, i: usize, ok: bool) {
+        let dirty = self.macro_text != self.macro_saved;
         if button(ui, "massign", rect(inner.left(), actions_y, 150.0, 44.0), 22.0, t.seg, "Seçili tuşa ata", reg(14.0), t.text) && ok {
             self.assign(0x7700 + i as u16);
         }
@@ -765,7 +1070,13 @@ impl App {
         } else {
             ""
         };
-        text(ui, pos2(c, 180.0), Align2::CENTER_CENTER, warn, reg(14.0), RED);
+        let (status, color) = match &self.lock {
+            _ if !warn.is_empty() => (warn.to_string(), RED),
+            Some(Ok(())) => ("Keymap kilitli: pad bilgisayara tuş göndermiyor.".to_string(), GREEN),
+            Some(Err(e)) => (format!("Keymap kilitlenemedi: {e}"), RED),
+            None => ("Keymap kilitleniyor…".to_string(), t.mute),
+        };
+        text(ui, pos2(c, 180.0), Align2::CENTER_CENTER, status, reg(14.0), color);
         self.pad(ui, pos2(c - 300.0, 196.0), true);
         let pressed: Vec<String> = (0..17).filter(|&i| self.pressed(i)).map(|i| self.key_name(self.layer, i)).collect();
         let pressed = if pressed.is_empty() { "-".to_string() } else { pressed.join(", ") };

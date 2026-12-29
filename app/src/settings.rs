@@ -38,6 +38,10 @@ pub struct Settings {
     /// Pluginler sekmesinde kapatilan pluginler
     #[serde(default)]
     pub disabled_plugins: Vec<String>,
+    /// Isik sayfasindaki favori renkler (kullanici ekler)
+    #[serde(default)]
+    /// [r, g, b, parlaklik, hiz]; eski kayitlarda son degerler olmayabilir
+    pub color_presets: Vec<Vec<u8>>,
     /// Ayrintili sure loglari
     #[serde(default)]
     pub debug_log: bool,
@@ -45,7 +49,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { light_theme: false, close_to_tray: true, monitor_app: String::new(), logo_key: false, anim: 0, bmp_fw: false, pad_scale: 1.0, kb_scale: 1.0, disabled_plugins: Vec::new(), debug_log: false }
+        Self { light_theme: false, close_to_tray: true, monitor_app: String::new(), logo_key: false, anim: 0, bmp_fw: false, pad_scale: 1.0, kb_scale: 1.0, disabled_plugins: Vec::new(), debug_log: false, color_presets: Vec::new() }
     }
 }
 
