@@ -1,35 +1,52 @@
 <div align="center">
 
-<img src="assets/nexapad-hero.svg" alt="Nexapad RMK — kompakt makropad ve kontrol arayüzü" width="100%">
+<img src="assets/nexapad-hero.svg" alt="Nexapad RMK — ışıklı 17 tuşlu makropad ve Windows uygulaması" width="100%">
 
-### Küçük pad. Kendi akışın.
+**17 tuş. 4 katman. Tamamen kendi akışın.**
 
-**Nexapad RMK**, 17 tuşlu Nexapad makropad için geliştirilen firmware ve Windows kontrol uygulamasıdır. Tuşlarını, katmanlarını, makrolarını ve ışıklarını tek yerden düzenle; Lua eklentileriyle kendi iş akışına bağla.
+Nexapad RMK; tuş eşleme, makro, RGB aydınlatma ve Lua eklentilerini tek Windows uygulamasında birleştirir.
 
-[İndir](https://github.com/mogretmen8888/nexapad-rmk/releases/latest) · [Kurulum](#kurulum) · [Özellikler](#özellikler) · [Geliştirme](#geliştirme)
+![Sürüm 1.16.0](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.16.0-8B77FF?style=for-the-badge)
+![Windows](https://img.shields.io/badge/platform-Windows-35D7E8?style=for-the-badge&logo=windows&logoColor=white)
+![RP2040](https://img.shields.io/badge/cihaz-RP2040-FF4FA3?style=for-the-badge)
+
+[⬇️ Son sürümü indir](https://github.com/mogretmen8888/nexapad-rmk/releases/latest) · [Özellikler](#özellikler) · [Kurulum](#kurulum) · [Eklenti rehberi](app/PLUGIN_REHBERI.md)
 
 </div>
 
 ---
 
-## Nexapad’ini kendine göre ayarla
+## Özellikler
 
-| | |
-|---|---|
-| **Tuş düzeni** | 17 fiziksel tuşu yeniden ata, 4 katman arasında geçiş yap. |
-| **Makrolar** | Tek tuşla tekrarlanan kısayolları ve işlerini çalıştır. |
-| **RGB** | Tuş başına ARGB rengini seç, animasyonları düzenle. |
-| **Tuş testi** | Pad’de bastığın tuşları uygulama içinde anında gör. |
-| **Lua eklentileri** | Kendi eylemlerini yaz, Nexapad tuşlarına bağla. |
-| **Güncelleme** | Uygulama güncellemelerini Ayarlar bölümünden kontrol et. |
+<table>
+<tr>
+<td width="50%"><strong>⌨️ Tuşlarını şekillendir</strong><br>17 fiziksel tuşa istediğin işlevi ata; 4 katman arasında geçiş yap. Tuşa bastığında uygulamada anında gör.</td>
+<td width="50%"><strong>🌈 RGB ışığı kişiselleştir</strong><br>Katmana ve tuşa göre renk seç; nefes, gökkuşağı, renk döngüsü, basınca parla ve yılan efektlerini ayarla.</td>
+</tr>
+<tr>
+<td width="50%"><strong>⚡ Makroları tek tuşa bağla</strong><br>M0–M11 makrolarını adım adım düzenle, sırala ve Nexapad tuşlarına ata.</td>
+<td width="50%"><strong>🧩 Lua ile genişlet</strong><br>Lua 5.4 eklentileriyle kendi eylemlerini ve iş akışlarını ekle.</td>
+</tr>
+</table>
 
-## Uygulamadan bir görünüm
-
-Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad eşlemesi ortada; atanabilir tuş kodları altta. Uygulama arayüzü yeni sürümlerde değişebilir.
+## Uygulamadan kısa tur · v1.16.0
 
 <p align="center">
-  <img src="assets/nexapad-rmk-1.13.1.png" alt="Nexapad RMK 1.13.1 tuş düzenleme ekranı" width="100%">
+  <img src="assets/nexapad-rmk-v1.16-demo.gif" alt="Nexapad RMK 1.16.0 uygulamasında Keymap, Lighting ve Macros ekranları" width="100%">
 </p>
+
+<p align="center"><sub>Gerçek 1.16.0 uygulama görüntüleri: Keymap · Lighting · Macros</sub></p>
+
+<details>
+<summary>Her ekranı ayrı ve tam boy aç</summary>
+
+<p align="center"><a href="assets/nexapad-rmk-1.16.0.png"><img src="assets/nexapad-rmk-1.16.0.png" alt="Nexapad RMK 1.16.0 Keymap ekranı" width="100%"></a><br><sub>Keymap · tuş eşleme ve 4 katman</sub></p>
+<p align="center"><a href="assets/nexapad-rmk-1.16-lighting.png"><img src="assets/nexapad-rmk-1.16-lighting.png" alt="Nexapad RMK 1.16.0 Lighting ekranı" width="100%"></a><br><sub>Lighting · renk çarkı ve animasyon efektleri</sub></p>
+<p align="center"><a href="assets/nexapad-rmk-1.16-macros.png"><img src="assets/nexapad-rmk-1.16-macros.png" alt="Nexapad RMK 1.16.0 Macros ekranı" width="100%"></a><br><sub>Macros · adımlı makro düzenleyici</sub></p>
+
+</details>
+
+---
 
 ## Sürüm hakkında
 
@@ -131,7 +148,7 @@ cd firmware
 cargo build --release
 ```
 
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.16.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
+Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.16.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele. V17 geçişinde uyumluluk için [Vibe Code rehberi](VIBE_CODE_V17_GECIS_REHBERI.md) dosyasını oku.
 
 ## Donanım
 
@@ -148,4 +165,3 @@ Hata bildirmek veya fikir paylaşmak için [Issue aç](https://github.com/mogret
 <div align="center">
 <sub>Nexapad RMK · Kendi tuşların, kendi akışın.</sub>
 </div>
-
