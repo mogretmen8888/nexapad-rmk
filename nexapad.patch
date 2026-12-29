@@ -32,10 +32,10 @@ index 064fcbf8a..d08677586 100644
 +pub mod lighting;
 diff --git a/rmk-types/src/lighting.rs b/rmk-types/src/lighting.rs
 new file mode 100644
-index 000000000..3ffbd3ab6
+index 000000000..9924a2f12
 --- /dev/null
 +++ b/rmk-types/src/lighting.rs
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,45 @@
 +//! Nexapad per-key lighting settings.
 +use postcard::experimental::max_size::MaxSize;
 +use serde::{Deserialize, Serialize};
@@ -56,11 +56,36 @@ index 000000000..3ffbd3ab6
 +impl Lighting {
 +    pub const DEFAULT: Self = Self { effect: 4, brightness: 120, speed: 80, color: [255, 120, 60], keys: [[255, 120, 60]; LED_COUNT] };
 +}
++
++/// Layers 1..=LIGHT_LAYERS can override the base lighting while they are active.
++pub const LIGHT_LAYERS: usize = 3;
++
++/// Every LED lit.
++pub const ALL_LEDS: u32 = (1 << LED_COUNT) - 1;
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, MaxSize)]
++#[cfg_attr(feature = "defmt", derive(defmt::Format))]
++pub struct LayerLighting {
++    pub layer: u8,
++    /// false: the layer looks like the base lighting.
++    pub enabled: bool,
++    /// Host-side option; the LEDs it leaves lit are in `mask`.
++    pub only_assigned: bool,
++    /// Bit i set: LED i of the chain may light up.
++    pub mask: u32,
++    pub light: Lighting,
++}
++
++impl LayerLighting {
++    pub const fn off(layer: u8) -> Self {
++        Self { layer, enabled: false, only_assigned: false, mask: ALL_LEDS, light: Lighting::DEFAULT }
++    }
++}
 diff --git a/rmk-types/src/protocol/rynk/command.rs b/rmk-types/src/protocol/rynk/command.rs
-index 9fe9e2f30..3e374ff8e 100644
+index 9fe9e2f30..2cebcfe48 100644
 --- a/rmk-types/src/protocol/rynk/command.rs
 +++ b/rmk-types/src/protocol/rynk/command.rs
-@@ -338,6 +338,21 @@ endpoints! {
+@@ -338,6 +338,30 @@ endpoints! {
      /// Latest HID LED bitmap, sourced from the `LedIndicatorChange` topic snapshot.
      GetLedIndicator = 0x0807: () => LedIndicator;
  
@@ -78,6 +103,15 @@ index 9fe9e2f30..3e374ff8e 100644
 +
 +    /// Nexapad: apply and persist lighting settings.
 +    SetLighting = 0x08F2: crate::lighting::Lighting => ();
++
++    /// Nexapad: lighting override of one layer.
++    GetLayerLighting = 0x08F5: u8 => crate::lighting::LayerLighting;
++
++    /// Nexapad: apply and persist the override of one layer.
++    SetLayerLighting = 0x08F6: crate::lighting::LayerLighting => ();
++
++    /// Nexapad: show a layer's lighting for 1.5 s while the host edits it (0 ends it).
++    SetLightingPreview = 0x08F7: u8 => ();
 +
      // 0x09xx is reserved for a relay to answer for itself; nothing needs it yet.
  }
@@ -133,7 +167,7 @@ index 6f36b273a..7ed038050 100644
              // TODO: backlight and rgb configuration
              warn!("Backlight and RGB configuration key not supported");
 diff --git a/rmk/src/host/rynk/handlers/status.rs b/rmk/src/host/rynk/handlers/status.rs
-index cb90206e6..c03c7477c 100644
+index cb90206e6..9531a1a33 100644
 --- a/rmk/src/host/rynk/handlers/status.rs
 +++ b/rmk/src/host/rynk/handlers/status.rs
 @@ -9,7 +9,7 @@ use rmk_types::protocol::rynk::PeripheralStatus;
@@ -141,11 +175,11 @@ index cb90206e6..c03c7477c 100644
  use rmk_types::protocol::rynk::command::GetPeripheralStatus;
  use rmk_types::protocol::rynk::command::{
 -    GetBatteryStatus, GetCurrentLayer, GetLedIndicator, GetMatrixState, GetSleepState, GetWpm,
-+    GetBatteryStatus, GetCurrentLayer, GetLedIndicator, GetMatrixState, GetSleepState, GetVsys, GetFwVersion, SetTestMode, GetLighting, SetLighting, GetWpm,
++    GetBatteryStatus, GetCurrentLayer, GetLedIndicator, GetMatrixState, GetSleepState, GetVsys, GetFwVersion, SetTestMode, GetLighting, SetLighting, GetLayerLighting, SetLayerLighting, SetLightingPreview, GetWpm,
  };
  use rmk_types::protocol::rynk::{MATRIX_BITMAP_SIZE, MatrixState, RynkError};
  
-@@ -63,6 +63,40 @@ impl Handle<GetSleepState> for RynkService<'_> {
+@@ -63,6 +63,63 @@ impl Handle<GetSleepState> for RynkService<'_> {
      }
  }
  
@@ -157,7 +191,7 @@ index cb90206e6..c03c7477c 100644
 +
 +impl Handle<GetFwVersion> for RynkService<'_> {
 +    async fn handle(&self, _: ()) -> Result<u16, RynkError> {
-+        Ok(130)
++        Ok(140)
 +    }
 +}
 +
@@ -183,14 +217,37 @@ index cb90206e6..c03c7477c 100644
 +    }
 +}
 +
++impl Handle<GetLayerLighting> for RynkService<'_> {
++    async fn handle(&self, layer: u8) -> Result<rmk_types::lighting::LayerLighting, RynkError> {
++        Ok(crate::layer_lighting(layer))
++    }
++}
++
++impl Handle<SetLayerLighting> for RynkService<'_> {
++    async fn handle(&self, l: rmk_types::lighting::LayerLighting) -> Result<(), RynkError> {
++        if crate::set_layer_lighting(l) {
++            #[cfg(feature = "storage")]
++            crate::save_layer_lighting(&l).await;
++        }
++        Ok(())
++    }
++}
++
++impl Handle<SetLightingPreview> for RynkService<'_> {
++    async fn handle(&self, layer: u8) -> Result<(), RynkError> {
++        crate::set_lighting_preview(layer);
++        Ok(())
++    }
++}
++
  impl Handle<GetLedIndicator> for RynkService<'_> {
      async fn handle(&self, _: ()) -> Result<LedIndicator, RynkError> {
          Ok(self.ctx.led_indicator())
 diff --git a/rmk/src/host/rynk/mod.rs b/rmk/src/host/rynk/mod.rs
-index 2a603eca8..226d3a107 100644
+index 2a603eca8..c2e213f36 100644
 --- a/rmk/src/host/rynk/mod.rs
 +++ b/rmk/src/host/rynk/mod.rs
-@@ -137,6 +137,11 @@ impl<'a> RynkService<'a> {
+@@ -137,6 +137,14 @@ impl<'a> RynkService<'a> {
              Cmd::GetPeripheralStatus => serve::<command::GetPeripheralStatus, _>(self, msg).await,
              Cmd::GetWpm => serve::<command::GetWpm, _>(self, msg).await,
              Cmd::GetSleepState => serve::<command::GetSleepState, _>(self, msg).await,
@@ -199,6 +256,9 @@ index 2a603eca8..226d3a107 100644
 +            Cmd::GetFwVersion => serve::<command::GetFwVersion, _>(self, msg).await,
 +            Cmd::SetTestMode => serve::<command::SetTestMode, _>(self, msg).await,
 +            Cmd::GetVsys => serve::<command::GetVsys, _>(self, msg).await,
++            Cmd::GetLayerLighting => serve::<command::GetLayerLighting, _>(self, msg).await,
++            Cmd::SetLayerLighting => serve::<command::SetLayerLighting, _>(self, msg).await,
++            Cmd::SetLightingPreview => serve::<command::SetLightingPreview, _>(self, msg).await,
              Cmd::GetLedIndicator => serve::<command::GetLedIndicator, _>(self, msg).await,
  
              Cmd::GetLayout => serve::<command::GetLayout, _>(self, msg).await,
@@ -254,11 +314,39 @@ index d3ca92351..fbee97d89 100644
                  }
                  return;
              }
+diff --git a/rmk/src/keymap/mod.rs b/rmk/src/keymap/mod.rs
+index f0e41a670..e2d21d60e 100644
+--- a/rmk/src/keymap/mod.rs
++++ b/rmk/src/keymap/mod.rs
+@@ -307,6 +307,7 @@ impl KeyMapInner<'_> {
+         // With no layer key held, the activated layer follows the default; a
+         // held layer masks the change and observers see nothing.
+         if before != after {
++            crate::ACTIVE_LAYER.store(after, core::sync::atomic::Ordering::Relaxed);
+             publish_event(LayerChangeEvent::new(after));
+         }
+     }
+@@ -456,6 +457,7 @@ impl KeyMapInner<'_> {
+         if self.num_layer > 3 {
+             self.layer_state[3] = self.is_layer_active(1) && self.is_layer_active(2);
+             let layer = self.get_activated_layer();
++            crate::ACTIVE_LAYER.store(layer, core::sync::atomic::Ordering::Relaxed);
+             publish_event(LayerChangeEvent::new(layer));
+         }
+     }
+@@ -466,6 +468,7 @@ impl KeyMapInner<'_> {
+                 self.is_layer_active(tri_layer[0] as usize) && self.is_layer_active(tri_layer[1] as usize);
+         }
+         let layer = self.get_activated_layer();
++        crate::ACTIVE_LAYER.store(layer, core::sync::atomic::Ordering::Relaxed);
+         publish_event(LayerChangeEvent::new(layer));
+     }
+ 
 diff --git a/rmk/src/lib.rs b/rmk/src/lib.rs
-index d7cf21cb5..f10b0d544 100644
+index d7cf21cb5..025ae62f5 100644
 --- a/rmk/src/lib.rs
 +++ b/rmk/src/lib.rs
-@@ -219,3 +219,139 @@ pub async fn initialize_keymap_and_storage<
+@@ -219,3 +219,229 @@ pub async fn initialize_keymap_and_storage<
  
      (keymap, storage)
  }
@@ -270,6 +358,95 @@ index d7cf21cb5..f10b0d544 100644
 +pub static PRESSED: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 +
 +pub use rmk_types::lighting::Lighting;
++use rmk_types::lighting::{ALL_LEDS, LIGHT_LAYERS, LayerLighting};
++
++/// Nexapad: highest active layer, written by the keymap.
++pub static ACTIVE_LAYER: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
++static PREVIEW_LAYER: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
++static PREVIEW_UNTIL: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
++
++static LAYER_LIGHTS: embassy_sync::blocking_mutex::Mutex<
++    embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
++    core::cell::Cell<[LayerLighting; LIGHT_LAYERS]>,
++> = embassy_sync::blocking_mutex::Mutex::new(core::cell::Cell::new([
++    LayerLighting::off(1),
++    LayerLighting::off(2),
++    LayerLighting::off(3),
++]));
++
++pub(crate) fn layer_lighting(layer: u8) -> LayerLighting {
++    let all = LAYER_LIGHTS.lock(|c| c.get());
++    all.get((layer as usize).wrapping_sub(1)).copied().unwrap_or(LayerLighting::off(layer))
++}
++
++/// false: there is no such layer.
++pub(crate) fn set_layer_lighting(l: LayerLighting) -> bool {
++    LAYER_LIGHTS.lock(|c| {
++        let mut all = c.get();
++        let Some(slot) = all.get_mut((l.layer as usize).wrapping_sub(1)) else {
++            return false;
++        };
++        *slot = l;
++        c.set(all);
++        true
++    })
++}
++
++pub(crate) fn set_lighting_preview(layer: u8) {
++    use core::sync::atomic::Ordering::Relaxed;
++    PREVIEW_LAYER.store(layer, Relaxed);
++    let until = if layer == 0 { 0 } else { embassy_time::Instant::now().as_millis() as u32 + 1500 };
++    PREVIEW_UNTIL.store(until, Relaxed);
++}
++
++/// Nexapad: what the LEDs show now: (override layer or 0, settings, LED mask).
++pub fn current_lighting() -> (u8, Lighting, u32) {
++    use core::sync::atomic::Ordering::Relaxed;
++    let preview = (embassy_time::Instant::now().as_millis() as u32) < PREVIEW_UNTIL.load(Relaxed);
++    let layer = if preview { PREVIEW_LAYER.load(Relaxed) } else { ACTIVE_LAYER.load(Relaxed) };
++    let l = layer_lighting(layer);
++    if l.enabled {
++        (layer, l.light, l.mask)
++    } else {
++        (0, LIGHTING.lock(|c| c.get()), ALL_LEDS)
++    }
++}
++
++// Layer n: header in slot 10n, key colours in 10n+1..=10n+4.
++#[cfg(feature = "storage")]
++pub(crate) async fn save_layer_lighting(l: &LayerLighting) {
++    let base = l.layer * 10;
++    let [r, g, b] = l.light.color;
++    let [m0, m1, m2, m3] = l.mask.to_le_bytes();
++    let flags = l.enabled as u8 | (l.only_assigned as u8) << 1;
++    let head = [0x4D, flags, l.light.effect, l.light.brightness, l.light.speed, r, g, b, m0, m1, m2, m3];
++    let _ = storage::store_user_data(base, &head).await;
++    for (i, part) in l.light.keys.chunks(5).enumerate() {
++        let _ = storage::store_user_data(base + i as u8 + 1, part.as_flattened()).await;
++    }
++}
++
++#[cfg(feature = "storage")]
++async fn load_layer_lighting() {
++    for n in 1..=LIGHT_LAYERS as u8 {
++        let Some(h) = storage::read_user_data(n * 10).await else { continue };
++        if h.len() != 12 || h[0] != 0x4D {
++            continue;
++        }
++        let mut l = LayerLighting::off(n);
++        (l.enabled, l.only_assigned) = (h[1] & 1 != 0, h[1] & 2 != 0);
++        (l.light.effect, l.light.brightness, l.light.speed, l.light.color) = (h[2], h[3], h[4], [h[5], h[6], h[7]]);
++        l.mask = u32::from_le_bytes([h[8], h[9], h[10], h[11]]);
++        for (i, part) in l.light.keys.chunks_mut(5).enumerate() {
++            if let Some(d) = storage::read_user_data(n * 10 + i as u8 + 1).await {
++                for (k, c) in part.iter_mut().zip(d.chunks_exact(3)) {
++                    k.copy_from_slice(c);
++                }
++            }
++        }
++        set_layer_lighting(l);
++    }
++}
 +
 +/// Nexapad: live lighting settings.
 +pub static LIGHTING: embassy_sync::blocking_mutex::Mutex<
@@ -290,6 +467,7 @@ index d7cf21cb5..f10b0d544 100644
 +/// Nexapad: restore the stored settings, call once storage is running.
 +#[cfg(feature = "storage")]
 +pub async fn load_lighting() {
++    load_layer_lighting().await;
 +    let mut l = Lighting::DEFAULT;
 +    let Some(h) = storage::read_user_data(0).await else { return };
 +    if h.len() != 7 || h[0] != 0x4C {
@@ -415,10 +593,10 @@ index 3e8626abf..186bfa07c 100644
                              (row_idx + ROW_OFFSET) as u8,
                              (col_idx + COL_OFFSET) as u8,
 diff --git a/rynk/src/api.rs b/rynk/src/api.rs
-index af0852757..3142a8a90 100644
+index af0852757..15297bc70 100644
 --- a/rynk/src/api.rs
 +++ b/rynk/src/api.rs
-@@ -363,6 +363,27 @@ impl Client {
+@@ -363,6 +363,39 @@ impl Client {
      }
  
      /// Read the host LED indicator state (caps/num/scroll lock, etc.).
@@ -428,6 +606,18 @@ index af0852757..3142a8a90 100644
 +
 +    pub async fn set_lighting(&self, l: rmk_types::lighting::Lighting) -> Result<(), RynkHostError> {
 +        self.request::<command::SetLighting>(&l).await
++    }
++
++    pub async fn get_layer_lighting(&self, layer: u8) -> Result<rmk_types::lighting::LayerLighting, RynkHostError> {
++        self.request::<command::GetLayerLighting>(&layer).await
++    }
++
++    pub async fn set_layer_lighting(&self, l: rmk_types::lighting::LayerLighting) -> Result<(), RynkHostError> {
++        self.request::<command::SetLayerLighting>(&l).await
++    }
++
++    pub async fn set_lighting_preview(&self, layer: u8) -> Result<(), RynkHostError> {
++        self.request::<command::SetLightingPreview>(&layer).await
 +    }
 +
 +    pub async fn set_test_mode(&self, on: bool) -> Result<(), RynkHostError> {

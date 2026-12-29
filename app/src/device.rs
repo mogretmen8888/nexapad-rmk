@@ -9,6 +9,9 @@ use rynk_usb::UsbDevice;
 use std::time::Duration;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
+/// katman isigini bilen ilk firmware (1.4.0)
+pub const LAYER_FW: u16 = 140;
+
 pub static FIRMWARE: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
 
 pub enum Cmd {
@@ -20,6 +23,11 @@ pub enum Cmd {
     TestMode(bool),
     Vsys,
     SetLighting(rmk_types::lighting::Lighting),
+    SetLayerLighting(rmk_types::lighting::LayerLighting),
+    /// padde bu katmanin isigini goster (0: kapat)
+    Preview(u8),
+    /// test kilidi ve onizleme suresini uzatir
+    Renew,
 }
 
 pub enum Evt {
@@ -33,6 +41,7 @@ pub enum Evt {
     Lighting(Option<rmk_types::lighting::Lighting>),
     /// tus testi kilidi: Ok = pad onayladi, Err = kurulamadi
     Lock(Result<(), String>),
+    Layers(Vec<rmk_types::lighting::LayerLighting>),
 }
 
 type Emit = Box<dyn Fn(Evt)>;
@@ -79,19 +88,31 @@ async fn session(rx: &mut UnboundedReceiver<Cmd>, emit: &Emit) -> Result<()> {
         // Tus testi kilidi arayuzun cizim hizina bagli kalmasin diye burada yenilenir
         // (firmware 1,5 sn yenilenmezse kilidi kendisi acar).
         let mut testing = false;
+        let mut preview = 0u8;
         let mut renew = tokio::time::interval(Duration::from_millis(300));
         renew.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             let cmd = tokio::select! {
                 biased;
-                _ = renew.tick(), if testing => Cmd::TestMode(true),
+                _ = renew.tick(), if testing || preview != 0 => Cmd::Renew,
                 cmd = rx.recv() => match cmd {
                     Some(cmd) => cmd,
                     None => break,
                 },
             };
-            if let Cmd::TestMode(on) = cmd {
-                testing = on;
+            match cmd {
+                Cmd::TestMode(on) => testing = on,
+                Cmd::Preview(layer) => preview = layer,
+                Cmd::Renew => {
+                    if preview != 0 {
+                        let _ = client.set_lighting_preview(preview).await;
+                    }
+                    if testing {
+                        emit(Evt::Lock(client.set_test_mode(true).await.map_err(|e| e.to_string())));
+                    }
+                    continue;
+                }
+                _ => {}
             }
             if let Err(e) = handle(&client, caps.max_macros, cmd, emit).await {
                 emit(Evt::Log(format!("Hata: {e:#}")));
@@ -120,6 +141,14 @@ async fn read_all(c: &Client, macros: u8, emit: &Emit) -> Result<()> {
     FIRMWARE.store(fw.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
     emit(Evt::Firmware(fw));
     emit(Evt::Lighting(c.get_lighting().await.ok()));
+    // katman isigi firmware 1.4.0 ile geldi
+    if fw.is_some_and(|v| v >= LAYER_FW) {
+        let mut layers = vec![];
+        for n in 1..LAYERS as u8 {
+            layers.push(c.get_layer_lighting(n).await?);
+        }
+        emit(Evt::Layers(layers));
+    }
     let mut all = vec![];
     for i in 0..macros {
         let mut out: Vec<Action> = vec![];
@@ -190,6 +219,9 @@ async fn handle(c: &Client, macros: u8, cmd: Cmd, emit: &Emit) -> Result<()> {
         }
         // eski firmware bu komutu bilmez: sessizce "okunamadi"
         Cmd::SetLighting(l) => c.set_lighting(l).await?,
+        Cmd::SetLayerLighting(l) => c.set_layer_lighting(l).await?,
+        Cmd::Preview(layer) => c.set_lighting_preview(layer).await.unwrap_or(()),
+        Cmd::Renew => {}
         Cmd::Vsys => {
             emit(Evt::Vsys(c.get_vsys().await.ok()));
             if let Ok(l) = c.get_lighting().await {

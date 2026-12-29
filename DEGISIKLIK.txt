@@ -1,7 +1,4 @@
-- Makrolar ham metin olarak düzenlenebiliyor; adımlar sürükleyip bırakarak sıralanabiliyor.
-- Lighting sayfasına favoriler eklendi: renk, parlaklık ve hız kaydediliyor. Silme onaylı (sağ tık, sonra ×).
-- Parlaklık ve animasyon hızı 0-100 arasında gösteriliyor, favori değiştirince kayarak geçiyor.
-- Seçili tuş kartındaki LED renk kodu kaldırıldı.
-- Tuş testindeki keymap kilidi arayüzden bağımsız yenileniyor ve kilit durumu ekranda yazıyor.
-- Boş (siyah) arka plana tıklayınca tuş seçimi kalkıyor.
-- Firmware değişmedi (1.3.0).
+- Her katmana ayrı ışık: Lighting sayfasında Ana / Layer 1-3 seçicisi. Katman renkleri pad'e yazılıyor, uygulama kapalıyken de çalışıyor.
+- Katmanda "sadece dolu tuşları yak" seçeneği.
+- Katman değişince yumuşak renk geçişi.
+- Firmware 1.4.0: katman ışığı için UF2'yi bir kez yüklemek gerekiyor. Tuşlar ve makrolar silinmiyor.

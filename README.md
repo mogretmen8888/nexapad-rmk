@@ -33,6 +33,13 @@ Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad
 
 ## Sürüm hakkında
 
+### v1.15.0
+
+- Her katmana ayrı ışık: Lighting sayfasında Ana / Layer 1-3 seçicisi. Katman renkleri pad'e yazılıyor, uygulama kapalıyken de çalışıyor.
+- Katmanda "sadece dolu tuşları yak" seçeneği.
+- Katman değişince yumuşak renk geçişi.
+- Firmware 1.4.0: katman ışığı için UF2'yi bir kez yüklemek gerekiyor. Tuşlar ve makrolar silinmiyor.
+
 ### v1.14.0
 
 - Makrolar ham metin olarak düzenlenebiliyor; adımlar sürükleyip bırakarak sıralanabiliyor.
@@ -69,7 +76,7 @@ Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad
 
 - Ayarlar’daki tek düğmeyle hem uygulama hem pad firmware’i güncellenebilir. İndirilen dosyalar yazılmadan önce SHA-256 ile doğrulanır.
 - Sürüm kartında bağlı pad’in firmware sürümü de gösterilir.
-- **Firmware 1.3.0’a geçiş için bir kez elle yükleme gerekir:** BOOTSEL basılıyken USB’ye tak ve `nexapad-rmk-firmware-1.3.0.uf2` dosyasını `RPI-RP2` sürücüsüne kopyala. Sonraki firmware güncellemeleri uygulamadan yapılabilir.
+- **Firmware 1.4.0’a geçiş için bir kez elle yükleme gerekir:** BOOTSEL basılıyken USB’ye tak ve `nexapad-rmk-firmware-1.4.0.uf2` dosyasını `RPI-RP2` sürücüsüne kopyala. Sonraki firmware güncellemeleri uygulamadan yapılabilir.
 
 ### v1.8.1
 
@@ -112,7 +119,7 @@ cd firmware
 cargo build --release
 ```
 
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.14.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
+Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.15.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
 
 ## Donanım
 

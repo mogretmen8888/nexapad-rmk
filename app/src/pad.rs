@@ -165,7 +165,7 @@ impl App {
         p.add(Shape::closed_line(top, Stroke::new(1.2_f32, white(71))));
         fill(ui, &pr.path(&ring(-188., -234., 376., 468., 12.), 0.), hex(0x0c0d10), Stroke::new(3.0_f32, Color32::from_black_alpha(153)));
 
-        let rgb_on = self.light.is_some_and(|l| l.effect != 0 && l.brightness != 0);
+        let rgb_on = self.edit_light().is_some_and(|l| l.effect != 0 && l.brightness != 0);
         let geo = |i: usize| {
             let (c, r, w, h) = POS[i];
             (-184.0 + c * 92.0, -230.0 + r * 92.0, w * 92.0 - 5.0, h * 92.0 - 5.0)

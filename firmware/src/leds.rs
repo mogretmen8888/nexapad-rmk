@@ -19,7 +19,15 @@ pub struct Leds {
     sm: StateMachine<'static, PIO0, 0>,
     heat: [u8; 17],
     tick: u32,
+    /// katman degisince yumusak gecis
+    layer: u8,
+    from: [[u8; 3]; 17],
+    last: [[u8; 3]; 17],
+    fade: u8,
 }
+
+/// gecis suresi (kare = 20 ms)
+const FADE: u8 = 8;
 
 fn wheel(h: u8) -> [u8; 3] {
     match h {
@@ -60,11 +68,11 @@ impl Leds {
         sm0.set_config(&cfg);
         sm0.set_pin_dirs(Direction::Out, &[&pin]);
         sm0.set_enable(true);
-        Self { _common: common, sm: sm0, heat: [0; 17], tick: 0 }
+        Self { _common: common, sm: sm0, heat: [0; 17], tick: 0, layer: 0, from: [[0; 3]; 17], last: [[0; 3]; 17], fade: FADE }
     }
 
     fn frame(&mut self) -> [[u8; 3]; 17] {
-        let l = rmk::LIGHTING.lock(|c| c.get());
+        let (layer, l, mask) = rmk::current_lighting();
         let pressed = rmk::PRESSED.load(Ordering::Relaxed);
         self.tick = self.tick.wrapping_add(1 + l.speed as u32 * 8);
         let t = (self.tick >> 8) as u8;
@@ -92,8 +100,20 @@ impl Leds {
                 7 => scale(l.color, match (head + 17 - i) % 17 { 0 => 255, 1 => 120, 2 => 50, 3 => 20, _ => 0 }),
                 _ => [0; 3],
             };
+            let color = if mask >> i & 1 == 1 { color } else { [0; 3] };
             *px = scale(color, l.brightness as u32 * MAX_LEVEL / 255);
         }
+        if layer != self.layer {
+            (self.layer, self.from, self.fade) = (layer, self.last, 0);
+        }
+        if self.fade < FADE {
+            self.fade += 1;
+            let k = self.fade as u32;
+            for (px, old) in out.iter_mut().zip(self.from) {
+                *px = core::array::from_fn(|c| ((old[c] as u32 * (FADE as u32 - k) + px[c] as u32 * k) / FADE as u32) as u8);
+            }
+        }
+        self.last = out;
         out
     }
 }

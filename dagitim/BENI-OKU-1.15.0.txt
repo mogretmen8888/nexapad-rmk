@@ -1,16 +1,16 @@
-﻿NEXAPAD RMK 1.14.0 - OKU BENI
+﻿NEXAPAD RMK 1.15.0 - OKU BENI
 
 KURULUM
 1. Zip'i tamamen bir klasore cikar.
-2. FIRMWARE: BOOTSEL basiliyken USB'ye tak, nexapad-rmk-firmware-1.3.0.uf2 dosyasini
+2. FIRMWARE: BOOTSEL basiliyken USB'ye tak, nexapad-rmk-firmware-1.4.0.uf2 dosyasini
    RPI-RP2 surucusune kopyala. (.bat bunu YAPMAZ, elle kopyalaman gerekir.)
-3. UYGULAMA: KURULUM-OLUSTUR.bat -> Cikti\NexapadRMK-Kurulum-1.14.0.exe
+3. UYGULAMA: KURULUM-OLUSTUR.bat -> Cikti\NexapadRMK-Kurulum-1.15.0.exe
 Uygulamada "PAD FIRMWARE'I ESKI" yaziyorsa 2. adimi yapmamissindir.
 
 GUNCELLEME
 Ayarlar > Guncellemeleri denetle. Yeni surum varsa Guncelle'ye bas, sonra Yeniden baslat.
 Pad firmware'i de ayni dugmeyle guncellenir (once tuslar yedeklenir). Islem sirasinda USB'yi cikarma.
-Firmware 1.3.0'a ilk gecis elle yapilir (yukaridaki 2. adim).
+Firmware 1.4.0'a ilk gecis elle yapilir (yukaridaki 2. adim).
 Yarida kalirsa: BOOTSEL basiliyken tak, UF2'yi RPI-RP2'ye elle kopyala.
 
 PIN BAGLANTILARI (GP adi / Pico bacak numarasi)

@@ -55,6 +55,13 @@ struct App {
     step_pos: (usize, Vec<egui::Vec2>),
     light: Option<Lighting>,
     light_dirty: Option<Instant>,
+    /// cihaza gonderilecek: [ana, katman 1..3]
+    unsent: [bool; 4],
+    /// katman 1..3 isigi; bos: firmware desteklemiyor ya da bagli degil
+    layers: Vec<rmk_types::lighting::LayerLighting>,
+    /// Lighting sayfasinda duzenlenen katman (0: ana)
+    light_tab: usize,
+    preview_sent: u8,
     preview: [[u8; 3]; 17],
     heat: [u8; 17],
     anim_tick: u32,
@@ -152,6 +159,10 @@ impl App {
             step_pos: (0, vec![]),
             light: None,
             light_dirty: None,
+            unsent: [false; 4],
+            layers: vec![],
+            light_tab: 0,
+            preview_sent: 0,
             preview: [[0; 3]; 17],
             heat: [0; 17],
             anim_tick: 0,
@@ -229,7 +240,7 @@ impl App {
     }
 
     fn save_backup(&mut self) {
-        let data = serde_json::json!({ "keymap": self.keymap, "macros": self.macro_text, "light": self.light });
+        let data = serde_json::json!({ "keymap": self.keymap, "macros": self.macro_text, "light": self.light, "layers": self.layers });
         let msg = match std::fs::write(backup_path(), data.to_string()) {
             Ok(()) => "Yedek kaydedildi".to_string(),
             Err(e) => format!("Kaydedilemedi: {e}"),
@@ -248,6 +259,15 @@ impl App {
         if let (Some(l), true) = (light, self.light.is_some()) {
             self.light = Some(l);
             let _ = self.cmd.send(Cmd::SetLighting(l));
+        }
+        let layers = std::fs::read_to_string(backup_path()).ok()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .and_then(|v| serde_json::from_value::<Vec<rmk_types::lighting::LayerLighting>>(v["layers"].clone()).ok());
+        if let Some(layers) = layers.filter(|l| l.len() == self.layers.len()) {
+            for l in &layers {
+                let _ = self.cmd.send(Cmd::SetLayerLighting(*l));
+            }
+            self.layers = layers;
         }
         match read() {
             Ok((map, macros)) if map.len() == self.keymap.len() => {
@@ -294,8 +314,16 @@ impl App {
                         self.light = l;
                     }
                 }
+                Evt::Layers(l) => {
+                    if self.light_dirty.is_none() {
+                        self.layers = l;
+                    }
+                }
                 Evt::Connected(c) => {
                     if !c {
+                        self.layers.clear();
+                        self.preview_sent = 0;
+                        self.unsent = [false; 4];
                         self.matrix.fill(false);
                         self.light = None;
                         self.lock = None;
@@ -361,19 +389,77 @@ impl App {
         }
     }
 
+    /// Lighting sayfasinda bir ust katman secili mi (0: hayir)
+    fn editing_layer(&self) -> usize {
+        if self.tab == 0 && self.menu == 2 { self.light_tab } else { 0 }
+    }
+
+    /// Lighting sayfasinda gosterilen ve duzenlenen ayar. Ozel isigi kapali katman anayi gosterir.
+    fn edit_light(&self) -> Option<Lighting> {
+        let base = self.light?;
+        let layer = self.editing_layer().checked_sub(1).and_then(|i| self.layers.get(i));
+        Some(layer.filter(|l| l.enabled).map_or(base, |l| l.light))
+    }
+
+    /// Duzenlenen hedefi degistirir; katmanda yapilan her degisiklik ozel isigi acar
     fn change_light(&mut self, l: Lighting) {
+        let n = self.editing_layer();
+        if n == 0 {
+            return self.change_base(l);
+        }
+        let same = self.edit_light() == Some(l);
+        let Some(layer) = self.layers.get_mut(n - 1) else { return };
+        if layer.enabled && same {
+            return;
+        }
+        layer.enabled = true;
+        layer.light = l;
+        self.touch(n);
+    }
+
+    fn change_base(&mut self, l: Lighting) {
         if self.light != Some(l) {
             if l.effect != 0 {
                 self.prev_effect = l.effect;
             }
             self.light = Some(l);
-            self.light_dirty = Some(Instant::now());
+            self.touch(0);
+        }
+    }
+
+    fn touch(&mut self, target: usize) {
+        self.unsent[target] = true;
+        self.light_dirty = Some(Instant::now());
+    }
+
+    /// "Sadece dolu tuslar" acik katmanlarin LED maskesini keymap ile esit tutar
+    fn sync_masks(&mut self) {
+        for n in 0..self.layers.len() {
+            let layer = self.layers[n];
+            let mut mask = rmk_types::lighting::ALL_LEDS;
+            if layer.only_assigned {
+                mask = 0;
+                for (i, k) in layout::KEYS.iter().enumerate() {
+                    // 0: bos, 1: alttaki katman
+                    if self.keymap[idx(n + 1, k.row, k.col)] > 1 {
+                        mask |= 1 << led_index(i);
+                    }
+                }
+            }
+            if layer.mask != mask {
+                self.layers[n].mask = mask;
+                self.touch(n + 1);
+            }
         }
     }
 
     /// Tusun o anki LED rengi
     fn led(&self, i: usize) -> Option<Color32> {
-        let l = self.light?;
+        let l = self.edit_light()?;
+        let layer = self.editing_layer().checked_sub(1).and_then(|n| self.layers.get(n));
+        if layer.is_some_and(|x| x.enabled && x.mask >> led_index(i) & 1 == 0) {
+            return None;
+        }
         let [r, g, b] = self.preview[led_index(i)];
         if l.effect == 0 || l.brightness == 0 || r.max(g).max(b) <= 8 {
             return None;
@@ -418,7 +504,7 @@ impl App {
 
     /// Firmware'deki (leds.rs) animasyonlarla ayni formul
     fn update_preview(&mut self) {
-        let Some(l) = self.light else { return };
+        let Some(l) = self.edit_light() else { return };
         let frames = self.anim_at.elapsed().as_millis() as u32 / 20;
         if frames == 0 {
             return;
@@ -481,14 +567,32 @@ impl eframe::App for App {
                 let _ = self.cmd.send(Cmd::TestMode(false));
             }
             self.confirm_test = false;
+            if self.preview_sent != 0 {
+                self.preview_sent = 0;
+                self.light_tab = 0;
+                let _ = self.cmd.send(Cmd::Preview(0));
+            }
             self.win.hide();
         }
 
         if self.light_dirty.is_some_and(|t| t.elapsed() > Duration::from_millis(350)) && !ctx.input(|i| i.pointer.any_down()) {
             self.light_dirty = None;
-            if let Some(l) = self.light {
+            let unsent = std::mem::take(&mut self.unsent);
+            if let (true, Some(l)) = (unsent[0], self.light) {
                 let _ = self.cmd.send(Cmd::SetLighting(l));
             }
+            for (i, l) in self.layers.iter().enumerate() {
+                if unsent[i + 1] {
+                    let _ = self.cmd.send(Cmd::SetLayerLighting(*l));
+                }
+            }
+        }
+        self.sync_masks();
+        // duzenlenen katman padde de gorunsun
+        let want = if self.layers.is_empty() { 0 } else { self.editing_layer() as u8 };
+        if want != self.preview_sent {
+            self.preview_sent = want;
+            let _ = self.cmd.send(Cmd::Preview(want));
         }
         if self.connected && self.last_vsys.elapsed() > Duration::from_millis(200) {
             self.last_vsys = Instant::now();
@@ -499,7 +603,7 @@ impl eframe::App for App {
             let _ = self.cmd.send(Cmd::MatrixPoll);
         }
         self.update_preview();
-        let animated = self.connected && self.light.is_some_and(|l| l.effect >= 3);
+        let animated = self.connected && self.edit_light().is_some_and(|l| l.effect >= 3);
         for a in &mut self.anims {
             if let Some(x) = a {
                 if x.mouse && !ctx.input(|i| i.pointer.primary_down()) {
