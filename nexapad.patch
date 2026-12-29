@@ -167,7 +167,7 @@ index 6f36b273a..7ed038050 100644
              // TODO: backlight and rgb configuration
              warn!("Backlight and RGB configuration key not supported");
 diff --git a/rmk/src/host/rynk/handlers/status.rs b/rmk/src/host/rynk/handlers/status.rs
-index cb90206e6..9531a1a33 100644
+index cb90206e6..72d52e1ed 100644
 --- a/rmk/src/host/rynk/handlers/status.rs
 +++ b/rmk/src/host/rynk/handlers/status.rs
 @@ -9,7 +9,7 @@ use rmk_types::protocol::rynk::PeripheralStatus;
@@ -191,7 +191,7 @@ index cb90206e6..9531a1a33 100644
 +
 +impl Handle<GetFwVersion> for RynkService<'_> {
 +    async fn handle(&self, _: ()) -> Result<u16, RynkError> {
-+        Ok(140)
++        Ok(150)
 +    }
 +}
 +
@@ -314,6 +314,31 @@ index d3ca92351..fbee97d89 100644
                  }
                  return;
              }
+diff --git a/rmk/src/keyboard/morse.rs b/rmk/src/keyboard/morse.rs
+index e5358fd68..04055b0d0 100644
+--- a/rmk/src/keyboard/morse.rs
++++ b/rmk/src/keyboard/morse.rs
+@@ -214,13 +214,18 @@ impl<'a> Keyboard<'a> {
+         } else {
+             Self::profile_setting(keymap, key_action, MorseProfile::gap_timeout_ms)
+         };
+-        Duration::from_millis(timeout.unwrap_or(250) as u64)
++        // Nexapad: katman tusu cabuk tepki versin; flash'taki eski 250 ms kaydi da sinirlanir
++        let timeout = timeout.unwrap_or(250);
++        let timeout = if hold_timeout_needed { timeout.min(150) } else { timeout };
++        Duration::from_millis(timeout as u64)
+     }
+ 
+     /// Effective [`MorseMode`] for `key_action`, falling back to the default profile and
+     /// [`MorseMode::Normal`].
+     pub fn tap_hold_mode(keymap: &KeyMap, key_action: &KeyAction) -> MorseMode {
+-        Self::profile_setting(keymap, key_action, MorseProfile::mode).unwrap_or(MorseMode::Normal)
++        // Nexapad: basiliyken baska tusa basmak sureyi beklemeden "basili tutma" sayilir
++        let _ = (keymap, key_action);
++        MorseMode::HoldOnOtherPress
+     }
+ 
+     pub fn is_unilateral_tap_enabled(keymap: &KeyMap, key_action: &KeyAction) -> bool {
 diff --git a/rmk/src/keymap/mod.rs b/rmk/src/keymap/mod.rs
 index f0e41a670..e2d21d60e 100644
 --- a/rmk/src/keymap/mod.rs

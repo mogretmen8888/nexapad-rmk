@@ -42,14 +42,20 @@ pub struct Settings {
     #[serde(default)]
     /// [r, g, b, parlaklik, hiz]; eski kayitlarda son degerler olmayabilir
     pub color_presets: Vec<Vec<u8>>,
+    /// Renk carkinin altindaki favoriler: [r, g, b, parlaklik]
+    #[serde(default)]
+    pub swatches: Vec<Vec<u8>>,
     /// Ayrintili sure loglari
     #[serde(default)]
     pub debug_log: bool,
+    /// kullanicinin efekt basina ayarladigi hiz (0-255); anahtar: efekt no
+    #[serde(default)]
+    pub effect_speed: std::collections::BTreeMap<String, u8>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { light_theme: false, close_to_tray: true, monitor_app: String::new(), logo_key: false, anim: 0, bmp_fw: false, pad_scale: 1.0, kb_scale: 1.0, disabled_plugins: Vec::new(), debug_log: false, color_presets: Vec::new() }
+        Self { light_theme: false, close_to_tray: true, monitor_app: String::new(), logo_key: false, anim: 0, bmp_fw: false, pad_scale: 1.0, kb_scale: 1.0, disabled_plugins: Vec::new(), debug_log: false, color_presets: Vec::new(), swatches: Vec::new(), effect_speed: Default::default() }
     }
 }
 

@@ -33,6 +33,18 @@ Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad
 
 ## Sürüm hakkında
 
+### v1.16.0
+
+- Renk çarkının altına ikinci favori sırası eklendi (renk ve parlaklık). Üstteki favori açıklaması kaldırıldı.
+- Tuş başına modda Ctrl/Shift + tık ile birden fazla tuş seçilebiliyor; seçili tuşların ışığı kapatılabiliyor.
+- Her efektin varsayılan hızı var: nefes 19, gökkuşağı 19, renk döngüsü 12, basınca parla 12, yılan 5. Elle ayarlanan hız efekt için hatırlanıyor.
+- Önizlemede %0 parlaklık, nefesin sönük anı ve "Kapalı" artık aynı görünüyor; geçiş yumuşak.
+- Lighting: "Genel renk / Seçili tuş" düğmesi kalktı; Tuş başına efektinde renk seçili tuşlara uygulanıyor.
+- Kapalı efektinde kaydırıcılar, tek renk ve tuş başınada hız gizli; basınca parlada "Parlama süresi".
+- Uygulama padde etkin katmanı canlı izliyor; pad görünümü o katmanın ışığını gösteriyor.
+- Katman geçişi hızlandı: pad değişimi uygulamaya anında bildiriyor, tutma süresi 150 ms, ışık geçişi 40 ms.
+- Firmware 1.5.0: yeni UF2'yi yüklemek gerekiyor.
+
 ### v1.15.0
 
 - Her katmana ayrı ışık: Lighting sayfasında Ana / Layer 1-3 seçicisi. Katman renkleri pad'e yazılıyor, uygulama kapalıyken de çalışıyor.
@@ -76,7 +88,7 @@ Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad
 
 - Ayarlar’daki tek düğmeyle hem uygulama hem pad firmware’i güncellenebilir. İndirilen dosyalar yazılmadan önce SHA-256 ile doğrulanır.
 - Sürüm kartında bağlı pad’in firmware sürümü de gösterilir.
-- **Firmware 1.4.0’a geçiş için bir kez elle yükleme gerekir:** BOOTSEL basılıyken USB’ye tak ve `nexapad-rmk-firmware-1.4.0.uf2` dosyasını `RPI-RP2` sürücüsüne kopyala. Sonraki firmware güncellemeleri uygulamadan yapılabilir.
+- **Firmware 1.5.0’a geçiş için bir kez elle yükleme gerekir:** BOOTSEL basılıyken USB’ye tak ve `nexapad-rmk-firmware-1.5.0.uf2` dosyasını `RPI-RP2` sürücüsüne kopyala. Sonraki firmware güncellemeleri uygulamadan yapılabilir.
 
 ### v1.8.1
 
@@ -119,7 +131,7 @@ cd firmware
 cargo build --release
 ```
 
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.15.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
+Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.16.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
 
 ## Donanım
 

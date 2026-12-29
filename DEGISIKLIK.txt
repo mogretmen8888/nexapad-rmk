@@ -1,4 +1,9 @@
-- Her katmana ayrı ışık: Lighting sayfasında Ana / Layer 1-3 seçicisi. Katman renkleri pad'e yazılıyor, uygulama kapalıyken de çalışıyor.
-- Katmanda "sadece dolu tuşları yak" seçeneği.
-- Katman değişince yumuşak renk geçişi.
-- Firmware 1.4.0: katman ışığı için UF2'yi bir kez yüklemek gerekiyor. Tuşlar ve makrolar silinmiyor.
+- Renk çarkının altına ikinci favori sırası eklendi (renk ve parlaklık). Üstteki favori açıklaması kaldırıldı.
+- Tuş başına modda Ctrl/Shift + tık ile birden fazla tuş seçilebiliyor; seçili tuşların ışığı kapatılabiliyor.
+- Her efektin varsayılan hızı var: nefes 19, gökkuşağı 19, renk döngüsü 12, basınca parla 12, yılan 5. Elle ayarlanan hız efekt için hatırlanıyor.
+- Önizlemede %0 parlaklık, nefesin sönük anı ve "Kapalı" artık aynı görünüyor; geçiş yumuşak.
+- Lighting: "Genel renk / Seçili tuş" düğmesi kalktı; Tuş başına efektinde renk seçili tuşlara uygulanıyor.
+- Kapalı efektinde kaydırıcılar, tek renk ve tuş başınada hız gizli; basınca parlada "Parlama süresi".
+- Uygulama padde etkin katmanı canlı izliyor; pad görünümü o katmanın ışığını gösteriyor.
+- Katman geçişi hızlandı: pad değişimi uygulamaya anında bildiriyor, tutma süresi 150 ms, ışık geçişi 40 ms.
+- Firmware 1.5.0: yeni UF2'yi yüklemek gerekiyor.

@@ -41,6 +41,8 @@ pub enum Evt {
     Lighting(Option<rmk_types::lighting::Lighting>),
     /// tus testi kilidi: Ok = pad onayladi, Err = kurulamadi
     Lock(Result<(), String>),
+    /// padde o an etkin katman
+    Layer(u8),
     Layers(Vec<rmk_types::lighting::LayerLighting>),
 }
 
@@ -95,6 +97,13 @@ async fn session(rx: &mut UnboundedReceiver<Cmd>, emit: &Emit) -> Result<()> {
             let cmd = tokio::select! {
                 biased;
                 _ = renew.tick(), if testing || preview != 0 => Cmd::Renew,
+                // pad katman degisimini aninda kendisi bildirir: sormayi beklemeye gerek yok
+                topic = client.next_topic() => {
+                    if let rynk::TopicEvent::LayerChange(layer) = topic {
+                        emit(Evt::Layer(layer));
+                    }
+                    continue;
+                }
                 cmd = rx.recv() => match cmd {
                     Some(cmd) => cmd,
                     None => break,
@@ -137,6 +146,7 @@ async fn read_all(c: &Client, macros: u8, emit: &Emit) -> Result<()> {
         }
     }
     emit(Evt::Keymap(map));
+    emit(Evt::Layer(c.get_current_layer().await?));
     let fw = c.get_fw_version().await.ok();
     FIRMWARE.store(fw.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
     emit(Evt::Firmware(fw));
@@ -224,6 +234,9 @@ async fn handle(c: &Client, macros: u8, cmd: Cmd, emit: &Emit) -> Result<()> {
         Cmd::Renew => {}
         Cmd::Vsys => {
             emit(Evt::Vsys(c.get_vsys().await.ok()));
+            if let Ok(layer) = c.get_current_layer().await {
+                emit(Evt::Layer(layer));
+            }
             if let Ok(l) = c.get_lighting().await {
                 emit(Evt::Lighting(Some(l)));
             }

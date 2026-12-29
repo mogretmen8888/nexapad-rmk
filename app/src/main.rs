@@ -59,13 +59,12 @@ struct App {
     unsent: [bool; 4],
     /// katman 1..3 isigi; bos: firmware desteklemiyor ya da bagli degil
     layers: Vec<rmk_types::lighting::LayerLighting>,
-    /// Lighting sayfasinda duzenlenen katman (0: ana)
-    light_tab: usize,
+    /// padde etkin katman; degisince gorunen katman da ona gecer
+    dev_layer: usize,
     preview_sent: u8,
     preview: [[u8; 3]; 17],
     heat: [u8; 17],
     anim_tick: u32,
-    wheel_key: bool,
     anim_at: Instant,
     last_vsys: Instant,
     keymap: Vec<u16>,
@@ -94,6 +93,8 @@ struct App {
     sel: Option<usize>,
     /// bos (widget olmayan) yere basilan nokta; panelin ustunde degilse secim kalkar
     bg_press: Option<egui::Pos2>,
+    /// tus basina isik modunda coklu secim (KEYS sirasiyla bitler)
+    multi: u32,
     /// bu karede cizilen panellerin alanlari
     solid: Vec<Rect>,
     matrix: Vec<bool>,
@@ -161,12 +162,11 @@ impl App {
             light_dirty: None,
             unsent: [false; 4],
             layers: vec![],
-            light_tab: 0,
+            dev_layer: 0,
             preview_sent: 0,
             preview: [[0; 3]; 17],
             heat: [0; 17],
             anim_tick: 0,
-            wheel_key: false,
             anim_at: Instant::now(),
             last_vsys: Instant::now(),
             keymap: vec![0; LAYERS * vial::ROWS * vial::COLS],
@@ -193,6 +193,7 @@ impl App {
             menu: 0,
             sel: Some(0),
             bg_press: None,
+            multi: 0,
             solid: vec![],
             matrix: vec![false; vial::ROWS * vial::COLS],
             seen: [false; 17],
@@ -306,6 +307,14 @@ impl App {
         while let Ok(e) = self.evt.try_recv() {
             match e {
                 Evt::Vsys(v) => self.vsys = v,
+                Evt::Layer(n) => {
+                    let n = (n as usize).min(LAYERS - 1);
+                    if n != self.dev_layer {
+                        (self.dev_layer, self.layer) = (n, n);
+                        // yeni katmanin renkleri ayni karede hesaplansin
+                        self.anim_at = Instant::now() - Duration::from_millis(20);
+                    }
+                }
                 Evt::Lock(r) => self.lock = Some(r),
                 Evt::Firmware(v) => self.old_firmware = v.map_or(true, |v| v < update::MIN_AUTO),
                 // kullanici su an ayarliyorsa uzerine yazma
@@ -323,6 +332,7 @@ impl App {
                     if !c {
                         self.layers.clear();
                         self.preview_sent = 0;
+                        self.dev_layer = 0;
                         self.unsent = [false; 4];
                         self.matrix.fill(false);
                         self.light = None;
@@ -389,12 +399,42 @@ impl App {
         }
     }
 
-    /// Lighting sayfasinda bir ust katman secili mi (0: hayir)
-    fn editing_layer(&self) -> usize {
-        if self.tab == 0 && self.menu == 2 { self.light_tab } else { 0 }
+    /// Lighting sayfasinda "Seçili tuş" modu acik mi
+    fn per_key_editing(&self) -> bool {
+        self.tab == 0 && self.menu == 2 && self.wheel_key()
     }
 
-    /// Lighting sayfasinda gosterilen ve duzenlenen ayar. Ozel isigi kapali katman anayi gosterir.
+    /// Secili tuslar (bit = KEYS sirasi); tus basina modda birden fazla olabilir
+    fn selection(&self) -> u32 {
+        let one = self.sel.map_or(0, |i| 1 << i);
+        if self.per_key_editing() { self.multi | one } else { one }
+    }
+
+    /// add: Ctrl/Shift ile tik, tusu secime ekler ya da cikarir
+    fn click_key(&mut self, i: usize, add: bool) {
+        if !(add && self.per_key_editing()) {
+            (self.sel, self.multi) = (Some(i), 0);
+            return;
+        }
+        self.multi = self.selection() ^ (1 << i);
+        self.sel = if self.multi >> i & 1 == 1 {
+            Some(i)
+        } else {
+            (self.multi != 0).then(|| self.multi.trailing_zeros() as usize)
+        };
+    }
+
+    /// "Tus basina" efektinde renk secili tuslara, diger efektlerde tum cihaza uygulanir
+    fn wheel_key(&self) -> bool {
+        self.edit_light().is_some_and(|l| l.effect == 2)
+    }
+
+    /// Isigi gosterilen katman: Tuslar sekmesinde secili olan, digerlerinde paddeki
+    fn editing_layer(&self) -> usize {
+        if self.tab == 0 { self.layer } else { self.dev_layer }
+    }
+
+    /// Gosterilen katmanin ayari (Lighting sayfasinda duzenlenen). Ozel isigi kapali katman anayi gosterir.
     fn edit_light(&self) -> Option<Lighting> {
         let base = self.light?;
         let layer = self.editing_layer().checked_sub(1).and_then(|i| self.layers.get(i));
@@ -453,19 +493,23 @@ impl App {
         }
     }
 
-    /// Tusun o anki LED rengi
-    fn led(&self, i: usize) -> Option<Color32> {
+    /// Tusun o anki LED tonu (tam parlak) ve gorunur siddeti (0..1).
+    /// Siddet 0'a yaklastikca tus kesintisiz olarak "isik kapali" gorunumune doner.
+    fn led(&self, i: usize) -> Option<(Color32, f32)> {
         let l = self.edit_light()?;
         let layer = self.editing_layer().checked_sub(1).and_then(|n| self.layers.get(n));
         if layer.is_some_and(|x| x.enabled && x.mask >> led_index(i) & 1 == 0) {
             return None;
         }
         let [r, g, b] = self.preview[led_index(i)];
-        if l.effect == 0 || l.brightness == 0 || r.max(g).max(b) <= 8 {
+        let peak = r.max(g).max(b);
+        if l.effect == 0 || l.brightness == 0 || peak == 0 {
             return None;
         }
-        let [r, g, b] = scale([r, g, b], 64 + l.brightness as u32 * 191 / 255);
-        Some(Color32::from_rgb(r, g, b))
+        let full = |v: u8| (v as u32 * 255 / peak as u32) as u8;
+        // karekok: dusuk parlakliklar ekranda da secilebilsin
+        let level = peak as f32 / 255.0 * (l.brightness as f32 / 255.0).sqrt();
+        Some((Color32::from_rgb(full(r), full(g), full(b)), level))
     }
 
     fn reload_plugins(&mut self) {
@@ -569,7 +613,6 @@ impl eframe::App for App {
             self.confirm_test = false;
             if self.preview_sent != 0 {
                 self.preview_sent = 0;
-                self.light_tab = 0;
                 let _ = self.cmd.send(Cmd::Preview(0));
             }
             self.win.hide();
@@ -589,7 +632,9 @@ impl eframe::App for App {
         }
         self.sync_masks();
         // duzenlenen katman padde de gorunsun
-        let want = if self.layers.is_empty() { 0 } else { self.editing_layer() as u8 };
+        let editing = self.tab == 0 && self.menu == 2 && !self.layers.is_empty();
+        // padde zaten o katman etkinse onizlemeye gerek yok
+        let want = if editing && self.layer != self.dev_layer { self.layer as u8 } else { 0 };
         if want != self.preview_sent {
             self.preview_sent = want;
             let _ = self.cmd.send(Cmd::Preview(want));

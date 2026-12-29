@@ -8,6 +8,17 @@ use std::sync::atomic::Ordering;
 const MODES: [&str; 8] = ["Kapalı", "Tek renk", "Tuş başına", "Nefes", "Gökkuşağı", "Renk döngüsü", "Basınca parla", "Yılan"];
 /// favori renk siniri (8'li iki sira)
 const MAX_PRESETS: usize = 16;
+/// Efektin varsayilan hizi, cihaz olcegi (0-255). Ekranda: nefes/gokkusagi 19, dongu/basinca 12, yilan 5
+fn default_speed(effect: usize) -> Option<u8> {
+    let percent: u32 = match effect {
+        3 | 4 => 19,
+        5 | 6 => 12,
+        7 => 5,
+        _ => return None,
+    };
+    Some(((percent * 255 + 50) / 100) as u8)
+}
+
 const CATS: [(Cat, &str); 8] = [
     (Cat::Basic, "Basic"), (Cat::IsoJis, "ISO/JIS"), (Cat::Layers, "Layers"), (Cat::Quantum, "Quantum"),
     (Cat::Backlight, "Işık"), (Cat::Media, "App, Media, Mouse"), (Cat::User, "User"), (Cat::Macro, "Macro"),
@@ -89,7 +100,7 @@ impl App {
         // siyah arka plana tiklama secimi birakir; panel ve kasa ici birakmaz
         if let Some(p) = self.bg_press.take() {
             if self.tab == 0 && !self.confirm_test && !self.solid.iter().any(|r| r.contains(p)) {
-                self.sel = None;
+                (self.sel, self.multi) = (None, 0);
                 ui.ctx().request_repaint();
             }
         }
@@ -501,9 +512,14 @@ impl App {
     /// Rengi secili hedefe (genel renk ya da secili tus) uygular
     fn pick_color(&mut self, rgb: [u8; 3]) {
         let Some(mut l) = self.edit_light() else { return };
-        if self.wheel_key {
-            let Some(sel) = self.sel else { return };
-            l.keys[led_index(sel)] = rgb;
+        if self.wheel_key() {
+            let selected = self.selection();
+            if selected == 0 {
+                return;
+            }
+            for i in (0..17).filter(|i| selected >> i & 1 == 1) {
+                l.keys[led_index(i)] = rgb;
+            }
             l.effect = 2;
         } else {
             l.color = rgb;
@@ -514,29 +530,33 @@ impl App {
         self.change_light(l);
     }
 
-    /// Favori renkler: sol tik uygular, sag tik siler, + o anki rengi ekler. bottom: alt kenar
-    fn presets(&mut self, ui: &mut Ui, t: Theme, cx: f32, bottom: f32, current: [u8; 3]) {
+    /// Favori renkler: sol tik uygular, sag tik carpi gosterir, carpili daire silinir, + o anki rengi ekler.
+    /// full: ustteki liste (renk + parlaklik + hiz), degilse carkin altindaki (renk + parlaklik).
+    /// y: full ise alt kenar, degilse ust kenar. armed: bu karenin basinda silinmeyi bekleyen
+    #[allow(clippy::too_many_arguments)]
+    fn presets(&mut self, ui: &mut Ui, t: Theme, cx: f32, y: f32, current: [u8; 3], full: bool, armed: Option<usize>) {
         const D: f32 = 36.0;
         const STEP: f32 = 46.0;
-        let count = self.settings.color_presets.len();
+        let list = if full { &self.settings.color_presets } else { &self.settings.swatches };
+        let list = list.clone();
+        let count = list.len();
         let cells = (count + 1).min(MAX_PRESETS);
         let rows = cells.div_ceil(8);
-        let top = bottom - rows as f32 * STEP;
-        text(ui, pos2(cx, top - 14.0), Align2::CENTER_CENTER, "Favoriler  (+ ekle, sağ tık sonra × ile sil)", reg(14.0), t.mute);
-        let (mut pick, mut arm, mut remove, mut add) = (None, None, None, false);
+        let top = if full { y - rows as f32 * STEP } else { y };
+        let base = if full { 0 } else { 100 };
+        let (mut pick, mut remove, mut add) = (None, None, false);
         for i in 0..cells {
             let in_row = (cells - i / 8 * 8).min(8);
             let left = cx - (in_row as f32 * STEP - (STEP - D)) / 2.0;
             let r = rect(left + (i % 8) as f32 * STEP, top + (i / 8) as f32 * STEP, D, D);
-            let p = hit(ui, ("preset", i), r);
+            let p = hit(ui, ("preset", base + i), r);
             let c = p.rect.center();
             let radius = p.rect.width() / 2.0;
-            if i < count {
-                let v = &self.settings.color_presets[i];
+            if let Some(v) = list.get(i) {
                 let channel = |n: usize| v.get(n).copied().unwrap_or(0);
                 let (r, g, b, level, speed) = (channel(0), channel(1), channel(2), v.get(3).copied(), v.get(4).copied());
                 let pct = |v: u8| (v as u32 * 100 + 127) / 255;
-                let armed = self.preset_del == Some(i);
+                let armed = armed == Some(base + i);
                 if armed {
                     p.resp.clone().on_hover_text("Silmek için tekrar tıkla");
                 } else if let Some(level) = level {
@@ -546,7 +566,7 @@ impl App {
                     }
                     p.resp.clone().on_hover_text(tip);
                 }
-                ui.painter().circle(c, radius, Color32::from_rgb(r, g, b), Stroke::new(2.0_f32, t.seg));
+                ui.painter().circle(c, radius, Color32::from_rgb(r, g, b), Stroke::new(2.0_f32, t.mute));
                 if armed {
                     ui.painter().circle(c, radius, Color32::from_black_alpha(150), Stroke::new(2.0_f32, RED));
                     let k = radius * 0.38;
@@ -558,7 +578,7 @@ impl App {
                 if armed && (p.resp.clicked() || p.resp.secondary_clicked()) {
                     remove = Some(i);
                 } else if p.resp.secondary_clicked() {
-                    arm = Some(i);
+                    self.preset_del = Some(base + i);
                 } else if p.resp.clicked() {
                     pick = Some(([r, g, b], level, speed));
                 }
@@ -568,10 +588,6 @@ impl App {
                 add = p.resp.clicked() && self.edit_light().is_some();
             }
         }
-        // baska bir yere tiklamak silmeyi iptal eder
-        if arm.is_some() || ui.input(|i| i.pointer.any_click()) {
-            self.preset_del = arm;
-        }
         if let Some((c, level, speed)) = pick {
             self.pick_color(c);
             if let Some(mut l) = self.edit_light() {
@@ -580,26 +596,35 @@ impl App {
                 self.change_light(l);
             }
         }
-        if let Some(i) = remove {
-            self.settings.color_presets.remove(i);
-            self.settings.save();
-        }
-        if let (true, Some(l)) = (add, self.edit_light()) {
-            let entry = vec![current[0], current[1], current[2], l.brightness, l.speed];
-            if !self.settings.color_presets.contains(&entry) {
-                self.settings.color_presets.push(entry);
-                self.settings.save();
+        let new = self.edit_light().filter(|_| add).map(|l| {
+            let mut entry = vec![current[0], current[1], current[2], l.brightness];
+            if full {
+                entry.push(l.speed);
             }
+            entry
+        });
+        let list = if full { &mut self.settings.color_presets } else { &mut self.settings.swatches };
+        let mut changed = false;
+        if let Some(i) = remove {
+            list.remove(i);
+            changed = true;
+        }
+        if let Some(entry) = new.filter(|e| !list.contains(e)) {
+            list.push(entry);
+            changed = true;
+        }
+        if changed {
+            self.settings.save();
         }
     }
 
     /// Ana / Layer 1-3 secici ve katman secenekleri
     fn layer_tabs(&mut self, ui: &mut Ui, t: Theme, x: f32) {
         let center = x + 556.0;
-        if let Some(i) = segmented(ui, "lighttab", center, 98.0, &["Ana", "Layer 1", "Layer 2", "Layer 3"], self.light_tab, (26.0, 9.0), (4.0, 2.0), (13.0, 10.0), t) {
-            self.light_tab = i;
+        if let Some(i) = segmented(ui, "lighttab", center, 98.0, &["Ana", "Layer 1", "Layer 2", "Layer 3"], self.layer, (26.0, 9.0), (4.0, 2.0), (13.0, 10.0), t) {
+            self.layer = i;
         }
-        let Some(n) = self.light_tab.checked_sub(1) else { return };
+        let Some(n) = self.layer.checked_sub(1) else { return };
         let left = x + 500.0;
         let Some(layer) = self.layers.get(n).copied() else {
             let why = if self.connected { "Katman ışığı için pad'e 1.4.0 UF2 yükle" } else { "Cihaz bağlı değil" };
@@ -638,25 +663,25 @@ impl App {
         self.solid.push(panel);
         self.layer_tabs(ui, t, x);
         let cx = x + 44.0 + 200.0;
-        let h = 39.0 + 30.0 + 360.0 + 30.0 + 37.0 + 30.0 + 45.0;
-        // ustte favori renklere yer acmak icin sutun biraz asagida
-        let mut y = panel.center().y - h / 2.0 + 40.0;
+        let h = 360.0 + 30.0 + 37.0 + 30.0 + 45.0;
+        let mut y = panel.center().y - h / 2.0;
         // tus basina modda secim yoksa genel renk gosterilir
         let chain = self.sel.map(led_index);
-        let per = self.wheel_key;
+        let per = self.wheel_key();
         let current = self.edit_light().map_or([0, 200, 255], |l| chain.filter(|_| per).map_or(l.color, |c| l.keys[c]));
-        self.presets(ui, t, cx, y - 16.0, current);
-        if let Some(i) = segmented(ui, "target", cx, y, &["Genel renk", "Seçili tuş"], self.wheel_key as usize, (30.0, 10.0), (4.0, 2.0), (12.0, 9.0), t) {
-            self.wheel_key = i == 1;
+        // herhangi bir tik silme onayini kapatir (carpili daireye tik ise siler)
+        let armed = self.preset_del;
+        if ui.input(|i| i.pointer.any_click()) {
+            self.preset_del = None;
         }
-        y += 47.0 + 30.0;
+        self.presets(ui, t, cx, y - 16.0, current, true, armed);
         let center = pos2(cx, y + 180.0);
         pad::wheel(ui, center, |h, s| {
             let c = egui::ecolor::Hsva::new(h, (s * 1.2).min(1.0), 1.0, 1.0).to_srgb();
             Color32::from_rgb(c[0], c[1], c[2])
         });
         // favori tiklandiysa isaretci ayni karede guncellensin
-        let per = self.wheel_key;
+        let per = self.wheel_key();
         let current = self.edit_light().map_or([0, 200, 255], |l| chain.filter(|_| per).map_or(l.color, |c| l.keys[c]));
         let hsv = egui::ecolor::Hsva::from_srgb(current);
         let mark = center + egui::Vec2::angled(hsv.h * std::f32::consts::TAU) * (150.0 * hsv.s);
@@ -674,17 +699,25 @@ impl App {
         y += 390.0;
         let title = if self.edit_light().is_none() {
             "Cihaz bağlı değil".to_string()
-        } else if self.wheel_key {
+        } else if self.wheel_key() && self.selection().count_ones() > 1 {
+            format!("{} tuş seçili", self.selection().count_ones())
+        } else if self.wheel_key() {
             match self.sel {
-                Some(i) => format!("{} tuşu", self.key_name(self.layer, i)),
+                Some(i) => Some(self.key_name(self.layer, i)).filter(|n| !n.is_empty()).map_or_else(|| "Boş tuş".to_string(), |n| format!("{n} tuşu")),
                 None => "Tuş seçilmedi".to_string(),
             }
         } else {
             "Tüm cihaz".to_string()
         };
         text(ui, pos2(cx, y + 18.0), Align2::CENTER_CENTER, title, bold(28.0), t.text);
-        y += 67.0;
-        if button(ui, "applyall", rect(cx - 138.0, y, 276.0, 45.0), 22.0, t.seg, "Genel rengi tüm tuşlara uygula", reg(14.0), t.text) {
+        y += 52.0;
+        let current = self.edit_light().map_or([0, 200, 255], |l| chain.filter(|_| self.wheel_key()).map_or(l.color, |c| l.keys[c]));
+        self.presets(ui, t, cx, y, current, false, armed);
+        y += (self.settings.swatches.len() + 1).min(MAX_PRESETS).div_ceil(8) as f32 * 46.0 + 8.0;
+        if self.wheel_key() && button(ui, "keyoff", rect(cx - 138.0, y + 53.0, 276.0, 45.0), 22.0, t.seg, "Seçili tuşların ışığını kapat", reg(14.0), t.text) {
+            self.pick_color([0, 0, 0]);
+        }
+        if self.wheel_key() && button(ui, "applyall", rect(cx - 138.0, y, 276.0, 45.0), 22.0, t.seg, "Genel rengi tüm tuşlara uygula", reg(14.0), t.text) {
             if let Some(mut l) = self.edit_light() {
                 l.keys = [l.color; rmk_types::lighting::LED_COUNT];
                 l.effect = 2;
@@ -708,6 +741,8 @@ impl App {
             if p.resp.clicked() {
                 if let Some(mut l) = self.edit_light() {
                     l.effect = i as u8;
+                    let saved = self.settings.effect_speed.get(&i.to_string()).copied();
+                    l.speed = saved.or_else(|| default_speed(i)).unwrap_or(l.speed);
                     self.change_light(l);
                 }
             }
@@ -715,17 +750,31 @@ impl App {
     }
 
     fn slider_card(&mut self, ui: &mut Ui, t: Theme, x: f32) {
+        // kapali: ayar yok; tek renk ve tus basina: animasyon yok
+        let effect = self.edit_light().map_or(4, |l| l.effect);
+        if effect == 0 {
+            self.slider_shown = [f32::NAN; 2];
+            return;
+        }
+        let rows = if matches!(effect, 1 | 2) { 1 } else { 2 };
+        if rows == 1 {
+            self.slider_shown[1] = f32::NAN;
+        }
+        // basinca parla: hiz yerine parlama suresi (saga dogru uzar)
+        let flash = effect == 6;
         let card = rect(x, 660.0, 624.0, 356.0);
         ui.painter().rect_filled(card, 26.0, t.panel);
         self.solid.push(card);
         let inner = card.shrink2(vec2(34.0, 24.0));
         let block = 26.0 + 24.0 + 18.0 + 34.0;
-        let mut y = inner.center().y - (2.0 * block + 18.0) / 2.0;
-        for (i, name) in ["Parlaklık", "Animasyon hızı"].iter().enumerate() {
+        let mut y = inner.center().y - (rows as f32 * block + (rows - 1) as f32 * 18.0) / 2.0;
+        for (i, name) in ["Parlaklık", if flash { "Parlama süresi" } else { "Animasyon hızı" }].iter().take(rows).enumerate() {
+            let flip = flash && i == 1;
             y += 26.0;
             // ekranda 0-100, cihazda 0-255
             let raw = self.edit_light().map_or(0, |l| if i == 0 { l.brightness } else { l.speed });
-            let target = ((raw as u32 * 100 + 127) / 255) as f32;
+            let percent = (raw as u32 * 100 + 127) / 255;
+            let target = if flip { 100 - percent } else { percent } as f32;
             let dt = ui.input(|i| i.stable_dt.min(0.05));
             let shown = &mut self.slider_shown[i];
             if shown.is_nan() || (target - *shown).abs() < 0.5 {
@@ -736,7 +785,14 @@ impl App {
             }
             let value = *shown;
             text(ui, pos2(inner.left(), y + 12.0), Align2::LEFT_CENTER, name, bold(18.0), t.text);
-            text(ui, pos2(inner.right(), y + 12.0), Align2::RIGHT_CENTER, value.round() as u32, reg(14.0), t.mute);
+            let readout = if flip {
+                // leds.rs: her 20 ms'de parlaklik 4 + hiz/16 azalir
+                let seconds = 255u32.div_ceil(4 + raw as u32 / 16) as f32 * 0.02;
+                format!("{seconds:.1} sn").replace('.', ",")
+            } else {
+                (value.round() as u32).to_string()
+            };
+            text(ui, pos2(inner.right(), y + 12.0), Align2::RIGHT_CENTER, readout, reg(14.0), t.mute);
             y += 42.0;
             let bar = rect(inner.left(), y, inner.width(), 34.0);
             ui.painter().rect_filled(bar, 12.0, t.seg);
@@ -749,7 +805,7 @@ impl App {
             if r.is_pointer_button_down_on() || r.clicked() {
                 if let (Some(p), Some(mut l)) = (r.interact_pointer_pos(), self.edit_light()) {
                     let pct = (((p.x - bar.left()) / bar.width()).clamp(0.0, 1.0) * 100.0).round() as u32;
-                    let v = ((pct * 255 + 50) / 100) as u8;
+                    let v = ((if flip { 100 - pct } else { pct } * 255 + 50) / 100) as u8;
                     self.slider_shown[i] = pct as f32;
                     if i == 0 {
                         l.brightness = v;
@@ -757,6 +813,13 @@ impl App {
                         l.speed = v;
                     }
                     self.change_light(l);
+                }
+            }
+            // elle ayarlanan hiz o efekt icin hatirlanir
+            if i == 1 && (r.drag_stopped() || r.clicked()) {
+                if let Some(l) = self.edit_light() {
+                    self.settings.effect_speed.insert(l.effect.to_string(), l.speed);
+                    self.settings.save();
                 }
             }
             y += 34.0 + 18.0;

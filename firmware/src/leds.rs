@@ -27,7 +27,7 @@ pub struct Leds {
 }
 
 /// gecis suresi (kare = 20 ms)
-const FADE: u8 = 8;
+const FADE: u8 = 2;
 
 fn wheel(h: u8) -> [u8; 3] {
     match h {

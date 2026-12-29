@@ -165,7 +165,6 @@ impl App {
         p.add(Shape::closed_line(top, Stroke::new(1.2_f32, white(71))));
         fill(ui, &pr.path(&ring(-188., -234., 376., 468., 12.), 0.), hex(0x0c0d10), Stroke::new(3.0_f32, Color32::from_black_alpha(153)));
 
-        let rgb_on = self.edit_light().is_some_and(|l| l.effect != 0 && l.brightness != 0);
         let geo = |i: usize| {
             let (c, r, w, h) = POS[i];
             (-184.0 + c * 92.0, -230.0 + r * 92.0, w * 92.0 - 5.0, h * 92.0 - 5.0)
@@ -173,22 +172,24 @@ impl App {
         // isik haleleri tum tuslarin altinda
         for i in 0..17 {
             let (x, y, w, h) = geo(i);
-            if let Some(c) = self.led(i) {
+            if let Some((c, level)) = self.led(i) {
                 let a = if self.anims[i].is_some() { 1.0 } else if dark { 0.95 } else { 0.55 };
-                soft(ui, &pr.path(&ring(x - 1., y + 3., w + 10., h + 8., 18.), 0.), c, a * 0.75, 13.0, dark);
+                soft(ui, &pr.path(&ring(x - 1., y + 3., w + 10., h + 8., 18.), 0.), c, a * 0.75 * level, 13.0, dark);
             }
         }
         for i in 0..17 {
             let (x, y, w, h) = geo(i);
             let led = self.led(i);
-            let c = led.unwrap_or(hex(0x3a3a3a));
-            let on = if test { self.pressed(i) } else { self.sel == Some(i) };
+            let (c, level) = led.unwrap_or((hex(0x3a3a3a), 0.0));
+            let on = if test { self.pressed(i) } else { self.selection() >> i & 1 == 1 };
             let dn = self.anims[i].map_or(0.0, |a| a.value().0);
             let lo = ring(x + 1., y + 1., w - 2., h - 2., 9.);
             let hi = ring(x + 9. + dn, y + 5. + dn * 4., w - 18. - dn * 2., h - 17., 9.);
             let z = 24.0 - dn * 14.0;
             soft(ui, &pr.path(&ring(x + 5., y + 9., w - 6., h - 6., 12.), 1.), Color32::BLACK, 0.5, 9.0, false);
-            let side = if rgb_on { mix(c, [255.; 3], 0.96) } else if dark { [104., 106., 114.] } else { [196., 199., 205.] };
+            let unlit: [f32; 3] = if dark { [104., 106., 114.] } else { [196., 199., 205.] };
+            let lit = mix(c, [255.; 3], 0.96);
+            let side: [f32; 3] = std::array::from_fn(|k| unlit[k] + (lit[k] - unlit[k]) * level);
             solid(ui, &pr, &lo, 2., &hi, z, side);
             // alt golge / parlama degradesi
             gradient(ui, &pr.path(&lo, 2.), |v| {
@@ -209,7 +210,12 @@ impl App {
                     white((28.0 * ((t - 0.55) / 0.45).min(1.0)) as u8)
                 }
             });
-            let line = if on { Color32::WHITE } else if rgb_on && led.is_some() { c } else { white(41) };
+            let line = if on {
+                Color32::WHITE
+            } else {
+                let q = mix(c, [41.; 3], level);
+                if level > 0.0 { Color32::from_rgb(q[0] as u8, q[1] as u8, q[2] as u8) } else { white(41) }
+            };
             p.add(Shape::closed_line(top, Stroke::new(if on { 2.5_f32 } else { 1.0 }, line)));
             let name = self.key_name(self.layer, i);
             let (fs, lines) = wrap(&name, w);
@@ -227,12 +233,13 @@ impl App {
             let r = ui.interact(area, eframe::egui::Id::new(("pad", test, i)), eframe::egui::Sense::click());
             if r.is_pointer_button_down_on() && self.anims[i].map_or(true, |a| a.up.is_some() && !r.clicked()) && ui.input(|i| i.pointer.primary_pressed()) {
                 self.anims[i] = Some(Anim::new(true));
-                if !test {
-                    self.sel = Some(i);
+                if !test && !ui.input(|i| i.modifiers.command || i.modifiers.shift) {
+                    self.click_key(i, false);
                 }
             }
             if r.clicked() && !test {
-                self.sel = Some(i);
+                let add = ui.input(|i| i.modifiers.command || i.modifiers.shift);
+                self.click_key(i, add);
             }
         }
     }
