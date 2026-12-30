@@ -9,6 +9,9 @@ use rynk_usb::UsbDevice;
 use std::time::Duration;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
+/// plugin tuslarini (User0..31) bildiren ilk firmware (1.6.0)
+pub const USER_KEY_FW: u16 = 160;
+
 /// katman isigini bilen ilk firmware (1.4.0)
 pub const LAYER_FW: u16 = 140;
 
@@ -99,8 +102,11 @@ async fn session(rx: &mut UnboundedReceiver<Cmd>, emit: &Emit) -> Result<()> {
                 _ = renew.tick(), if testing || preview != 0 => Cmd::Renew,
                 // pad katman degisimini aninda kendisi bildirir: sormayi beklemeye gerek yok
                 topic = client.next_topic() => {
-                    if let rynk::TopicEvent::LayerChange(layer) = topic {
-                        emit(Evt::Layer(layer));
+                    match topic {
+                        rynk::TopicEvent::LayerChange(layer) => emit(Evt::Layer(layer)),
+                        // arayuze ugramaz: tepsideyken de calisir
+                        rynk::TopicEvent::UserKey(n) => crate::plugins::user_key(n),
+                        _ => {}
                     }
                     continue;
                 }

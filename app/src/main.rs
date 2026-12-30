@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod convert;
 mod device;
+mod home;
 mod keycodes;
 mod layout;
 mod pad;
@@ -86,8 +87,15 @@ struct App {
     quitting: Arc<AtomicBool>,
     win: tray::WinCtl,
     tray: Option<tray_icon::TrayIcon>,
+    /// pencereye ve tepsiye en son uygulanan logo
+    applied_icon: Option<u8>,
+    logo_tex: Vec<egui::TextureHandle>,
     hide_first: bool,
     tab: usize,
+    /// guncelleme penceresi acik mi
+    update_open: bool,
+    /// giris ekranindan cihaza girildigi an (kisa acilis gecisi)
+    entered: Option<f64>,
     menu: usize,
     /// secili tus; bos arka plana tiklayinca None
     sel: Option<usize>,
@@ -188,8 +196,12 @@ impl App {
             quitting,
             win,
             tray,
+            applied_icon: None,
+            logo_tex: vec![],
             hide_first,
-            tab: 0,
+            tab: home::HOME,
+            update_open: false,
+            entered: None,
             menu: 0,
             sel: Some(0),
             bg_press: None,
@@ -586,6 +598,15 @@ impl eframe::App for App {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.handle_events();
+        // tepside gizli acilista da uygulansin diye cizimden once
+        if self.applied_icon != Some(self.settings.app_icon) {
+            let kind = self.settings.app_icon;
+            self.applied_icon = Some(kind);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(std::sync::Arc::new(logo_icon(kind)))));
+            if let Some(tray) = &self.tray {
+                let _ = tray.set_icon(Some(tray::make_icon(kind as usize)));
+            }
+        }
         for l in self.plugins.take_logs() {
             self.log.push(l);
         }
@@ -629,6 +650,18 @@ impl eframe::App for App {
                     let _ = self.cmd.send(Cmd::SetLayerLighting(*l));
                 }
             }
+        }
+        // tepside ya da simge durumundayken cizim ve pad yoklamasi yapilmaz
+        if !self.win.is_visible() || ctx.input(|i| i.viewport().minimized == Some(true)) {
+            if self.preview_sent != 0 {
+                self.preview_sent = 0;
+                let _ = self.cmd.send(Cmd::Preview(0));
+            }
+            // bekleyen isik kaydi varsa pad'e yazilana kadar uyan
+            if self.light_dirty.is_some() {
+                ctx.request_repaint_after(Duration::from_millis(400));
+            }
+            return;
         }
         self.sync_masks();
         // duzenlenen katman padde de gorunsun
@@ -728,6 +761,11 @@ fn backup_path() -> std::path::PathBuf {
     std::path::PathBuf::from(home).join("nexapad-rmk-yedek.json")
 }
 
+fn logo_icon(kind: u8) -> egui::IconData {
+    let size = tray::LOGO_BIG;
+    egui::IconData { rgba: tray::logo_rgba(kind as usize, true).to_vec(), width: size, height: size }
+}
+
 fn main() -> eframe::Result<()> {
     let start_hidden = std::env::args().any(|a| a == "--tray");
     // Tek kopya: zaten calisan varsa onu one getir ve cik (ayni F tuslarini iki kopya tutmasin)
@@ -752,7 +790,7 @@ fn main() -> eframe::Result<()> {
     };
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_icon(egui::IconData { rgba: tray::icon_rgba(64), width: 64, height: 64 })
+            .with_icon(logo_icon(settings::Settings::load().app_icon))
             .with_inner_size([1440.0, 810.0])
             .with_min_inner_size([960.0, 560.0])
             .with_title("Nexapad RMK"),

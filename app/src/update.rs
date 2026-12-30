@@ -27,6 +27,8 @@ pub struct Latest {
     /// yalnizca uygulama eskiyse dolu
     pub app: Option<File>,
     pub firmware: Option<File>,
+    /// surum notlari (GitHub release metni)
+    pub notes: String,
 }
 
 #[derive(Clone, PartialEq)]
@@ -111,7 +113,8 @@ fn latest() -> anyhow::Result<State> {
         }
         None => None,
     };
-    Ok(State::Checked(Latest { app, firmware }))
+    let notes = v["body"].as_str().unwrap_or("").to_string();
+    Ok(State::Checked(Latest { app, firmware, notes }))
 }
 
 /// RP2040 icin UF2 mi? (her blok: sihirli sayilar ve aile kimligi)

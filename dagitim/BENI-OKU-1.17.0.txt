@@ -1,16 +1,16 @@
-﻿NEXAPAD RMK 1.16.0 - OKU BENI
+﻿NEXAPAD RMK 1.17.0 - OKU BENI
 
 KURULUM
 1. Zip'i tamamen bir klasore cikar.
-2. FIRMWARE: BOOTSEL basiliyken USB'ye tak, nexapad-rmk-firmware-1.5.0.uf2 dosyasini
+2. FIRMWARE: BOOTSEL basiliyken USB'ye tak, nexapad-rmk-firmware-1.6.0.uf2 dosyasini
    RPI-RP2 surucusune kopyala. (.bat bunu YAPMAZ, elle kopyalaman gerekir.)
-3. UYGULAMA: KURULUM-OLUSTUR.bat -> Cikti\NexapadRMK-Kurulum-1.16.0.exe
+3. UYGULAMA: KURULUM-OLUSTUR.bat -> Cikti\NexapadRMK-Kurulum-1.17.0.exe
 Uygulamada "PAD FIRMWARE'I ESKI" yaziyorsa 2. adimi yapmamissindir.
 
 GUNCELLEME
 Ayarlar > Guncellemeleri denetle. Yeni surum varsa Guncelle'ye bas, sonra Yeniden baslat.
 Pad firmware'i de ayni dugmeyle guncellenir (once tuslar yedeklenir). Islem sirasinda USB'yi cikarma.
-Firmware 1.5.0'a ilk gecis elle yapilir (yukaridaki 2. adim).
+Firmware 1.6.0'a ilk gecis elle yapilir (yukaridaki 2. adim).
 Yarida kalirsa: BOOTSEL basiliyken tak, UF2'yi RPI-RP2'ye elle kopyala.
 
 PIN BAGLANTILARI (GP adi / Pico bacak numarasi)
@@ -55,3 +55,8 @@ FIZIKSEL ARIZA REHBERI (once USB'yi cek)
 
 PLUGINLER
 Belgeler\Nexapad RMK\plugins  (her plugin kendi klasorunde, icinde plugin.toml)
+
+GİRİŞ EKRANI
+- Yeni giriş ekranı: ortada cihaz kartı ve bağlantı durumu; üstüne gelince cihaz hafifçe kalkıyor, tıklayınca uygulama açılıyor.
+- Giriş ekranında tema ve Ayarlar düğmeleri; güncelleme varsa sürüm notlarını gösteren "Yeni sürüm" penceresi.
+- Diğer ekranlardaki Hub düğmesi giriş ekranını açar.

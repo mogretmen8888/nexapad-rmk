@@ -1,12 +1,12 @@
 //! Plugin sistemi. Her plugin: klasor (plugin.toml + Lua) ve AYRI is parcacigi.
 //! - Hotkey: plugin.toml `hotkeys = ["F13"]` (eski yontem) veya `[[actions]]` (isimli eylemler; uygulama
-//!   arka planda Ctrl/Shift/Alt + F13..F24 kombinasyonu atar, kullanici F tusu gormez).
+//!   padin bos User0..User31 kodlarindan birini atar: bilgisayara tus gitmez, pad uygulamaya haber verir).
 //! - Ayarlar: `[[settings]]` -> Pluginler sekmesinde form; Lua'da nexapad.setting("anahtar").
 //! - Ag: nexapad.http (DNS onbellegi + keep-alive), resolve, udp_send, MQTT.
 //! Klasorler: Belgeler\Nexapad RMK\plugins (ana) ve eski uygulamanin klasorleri.
 use anyhow::{anyhow, Result};
 use global_hotkey::{
-    hotkey::{Code, HotKey, Modifiers},
+    hotkey::HotKey,
     GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState,
 };
 use mlua::{Function, Lua, LuaSerdeExt, RegistryKey, Table};
@@ -134,7 +134,7 @@ pub struct ActionInfo {
     pub id: String,
     pub name: String,
     pub short: String,
-    /// Tuslar sekmesinde pad tusuna yazilan QMK kodu (Ctrl/Shift/Alt + F13..F24)
+    /// Tuslar sekmesinde pad tusuna yazilan kod (User0..User31 = 0x7E00..0x7E1F)
     pub code: u16,
 }
 
@@ -206,39 +206,25 @@ pub struct PluginHost {
     pub disabled: std::collections::HashSet<String>,
 }
 
-fn fcode(n: u16) -> Code {
-    match n {
-        0 => Code::F13,
-        1 => Code::F14,
-        2 => Code::F15,
-        3 => Code::F16,
-        4 => Code::F17,
-        5 => Code::F18,
-        6 => Code::F19,
-        7 => Code::F20,
-        8 => Code::F21,
-        9 => Code::F22,
-        10 => Code::F23,
-        _ => Code::F24,
-    }
+/// ilk User tus kodu; ardindan 31 tane daha
+const USER_BASE: u16 = 0x7E00;
+const USER_COUNT: u16 = 32;
+
+/// User tus numarasi -> plugin (aygit is parcacigi okur)
+fn user_routes() -> &'static Mutex<HashMap<u8, Route>> {
+    static R: OnceLock<Mutex<HashMap<u8, Route>>> = OnceLock::new();
+    R.get_or_init(Default::default)
 }
 
-fn hotkey_from_code(code: u16) -> HotKey {
-    let m = (code >> 8) & 0xF;
-    let mut mods = Modifiers::empty();
-    if m & 1 != 0 {
-        mods |= Modifiers::CONTROL;
+/// Pad bir User tusuna basildigini bildirdi
+pub fn user_key(n: u8) {
+    if let Some(r) = user_routes().lock().unwrap().get(&n) {
+        let msg = match &r.action {
+            Some(id) => Msg::Action(id.clone(), Instant::now()),
+            None => Msg::Key(r.label.clone(), Instant::now()),
+        };
+        let _ = r.tx.send(msg);
     }
-    if m & 2 != 0 {
-        mods |= Modifiers::SHIFT;
-    }
-    if m & 4 != 0 {
-        mods |= Modifiers::ALT;
-    }
-    if m & 8 != 0 {
-        mods |= Modifiers::SUPER;
-    }
-    HotKey::new(if mods.is_empty() { None } else { Some(mods) }, fcode((code & 0xFF).saturating_sub(0x68)))
 }
 
 impl PluginHost {
@@ -328,27 +314,20 @@ impl PluginHost {
         self.plugins.iter().flat_map(|p| p.actions.iter().cloned()).collect()
     }
 
-    fn alloc_slot(&mut self, key: &str) -> u16 {
-        if let Some(c) = self.slots.get(key) {
-            return *c;
+    /// Eyleme kalici bir User kodu verir; 32'si de doluysa None
+    fn alloc_slot(&mut self, key: &str) -> Option<u16> {
+        let range = USER_BASE..USER_BASE + USER_COUNT;
+        if let Some(c) = self.slots.get(key).filter(|c| range.contains(c)) {
+            return Some(*c);
         }
         let used: Vec<u16> = self.slots.values().copied().collect();
-        let mut chosen = 0u16;
-        'outer: for mods in [7u16, 3, 5, 6, 1, 2, 4] {
-            for f in 0..12u16 {
-                let code = (mods << 8) | (0x68 + f);
-                if !used.contains(&code) {
-                    chosen = code;
-                    break 'outer;
-                }
-            }
-        }
+        let chosen = range.clone().find(|c| !used.contains(c))?;
         self.slots.insert(key.to_string(), chosen);
         if let Ok(s) = toml::to_string(&self.slots) {
             let _ = fs::create_dir_all(&self.data_dir);
             let _ = fs::write(self.data_dir.join("action_slots.toml"), s);
         }
-        chosen
+        Some(chosen)
     }
 
     pub fn reload(&mut self) {
@@ -361,6 +340,7 @@ impl PluginHost {
         self.registered.clear();
         self.owners.clear();
         self.router.lock().unwrap().clear();
+        user_routes().lock().unwrap().clear();
         self.plugins.clear(); // Drop: eski plugin is parcaciklarina Quit gider
 
         // 2) yeniden yukle
@@ -466,11 +446,14 @@ impl PluginHost {
         // isimli eylemler
         let mut actions = vec![];
         for a in &m.actions {
-            let code = self.alloc_slot(&format!("{}::{}", m.name, a.id));
+            let Some(code) = self.alloc_slot(&format!("{}::{}", m.name, a.id)) else {
+                statuses.push(HotkeyStatus { label: a.name.clone(), error: Some("32 plugin tuşu sınırı doldu".into()) });
+                continue;
+            };
             if !off {
-                let hk = hotkey_from_code(code);
-                let e = self.try_register(hk, &m.name, &a.name, Some(a.id.clone()), &tx);
-                statuses.push(HotkeyStatus { label: format!("eylem: {}", a.name), error: e });
+                let route = Route { tx: tx.clone(), action: Some(a.id.clone()), label: a.name.clone() };
+                user_routes().lock().unwrap().insert((code - USER_BASE) as u8, route);
+                statuses.push(HotkeyStatus { label: format!("eylem: {}", a.name), error: None });
             }
             actions.push(ActionInfo {
                 plugin: m.name.clone(),

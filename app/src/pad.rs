@@ -181,7 +181,7 @@ impl App {
             let (x, y, w, h) = geo(i);
             let led = self.led(i);
             let (c, level) = led.unwrap_or((hex(0x3a3a3a), 0.0));
-            let on = if test { self.pressed(i) } else { self.selection() >> i & 1 == 1 };
+            let on = if test { self.pressed(i) } else { self.tab != crate::home::HOME && self.selection() >> i & 1 == 1 };
             let dn = self.anims[i].map_or(0.0, |a| a.value().0);
             let lo = ring(x + 1., y + 1., w - 2., h - 2., 9.);
             let hi = ring(x + 9. + dn, y + 5. + dn * 4., w - 18. - dn * 2., h - 17., 9.);
@@ -226,8 +226,9 @@ impl App {
                 text(ui, base + vec2(0.0, n as f32 * (fs + 1.0) * 0.95 + fs * 0.22), Align2::LEFT_BOTTOM, l.trim(), bold(fs * 0.95), color);
             }
         }
-        // dokunma alanlari
-        for i in 0..17 {
+        // dokunma alanlari (giris ekraninda pad yalnizca resimdir, tiklama karta gider)
+        let touch = if self.tab == crate::home::HOME { 0 } else { 17 };
+        for i in 0..touch {
             let (x, y, w, h) = geo(i);
             let area = Rect::from_min_max(pr.point(x + 9., y + 5., 24.), pr.point(x + w - 9., y + h - 12., 24.));
             let r = ui.interact(area, eframe::egui::Id::new(("pad", test, i)), eframe::egui::Sense::click());

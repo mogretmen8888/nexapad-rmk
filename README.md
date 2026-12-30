@@ -1,57 +1,43 @@
 <div align="center">
 
-<img src="assets/nexapad-hero.svg" alt="Nexapad RMK — ışıklı 17 tuşlu makropad ve Windows uygulaması" width="100%">
+<img src="assets/nexapad-hero.svg" alt="Nexapad RMK — kompakt makropad ve kontrol arayüzü" width="100%">
 
-**17 tuş. 4 katman. Tamamen kendi akışın.**
+### Küçük pad. Kendi akışın.
 
-Nexapad RMK; tuş eşleme, makro, RGB aydınlatma ve Lua eklentilerini tek Windows uygulamasında birleştirir.
+**Nexapad RMK**, 17 tuşlu Nexapad makropad için geliştirilen firmware ve Windows kontrol uygulamasıdır. Tuşlarını, katmanlarını, makrolarını ve ışıklarını tek yerden düzenle; Lua eklentileriyle kendi iş akışına bağla.
 
-![Sürüm 1.16.0](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.16.0-8B77FF?style=for-the-badge)
-![Windows](https://img.shields.io/badge/platform-Windows-35D7E8?style=for-the-badge&logo=windows&logoColor=white)
-![RP2040](https://img.shields.io/badge/cihaz-RP2040-FF4FA3?style=for-the-badge)
-
-[⬇️ Son sürümü indir](https://github.com/mogretmen8888/nexapad-rmk/releases/latest) · [Özellikler](#özellikler) · [Kurulum](#kurulum) · [Eklenti rehberi](app/PLUGIN_REHBERI.md)
+[İndir](https://github.com/mogretmen8888/nexapad-rmk/releases/latest) · [Kurulum](#kurulum) · [Özellikler](#özellikler) · [Geliştirme](#geliştirme)
 
 </div>
 
 ---
 
-## Özellikler
+## Nexapad’ini kendine göre ayarla
 
-<table>
-<tr>
-<td width="50%"><strong>⌨️ Tuşlarını şekillendir</strong><br>17 fiziksel tuşa istediğin işlevi ata; 4 katman arasında geçiş yap. Tuşa bastığında uygulamada anında gör.</td>
-<td width="50%"><strong>🌈 RGB ışığı kişiselleştir</strong><br>Katmana ve tuşa göre renk seç; nefes, gökkuşağı, renk döngüsü, basınca parla ve yılan efektlerini ayarla.</td>
-</tr>
-<tr>
-<td width="50%"><strong>⚡ Makroları tek tuşa bağla</strong><br>M0–M11 makrolarını adım adım düzenle, sırala ve Nexapad tuşlarına ata.</td>
-<td width="50%"><strong>🧩 Lua ile genişlet</strong><br>Lua 5.4 eklentileriyle kendi eylemlerini ve iş akışlarını ekle.</td>
-</tr>
-</table>
+| | |
+|---|---|
+| **Tuş düzeni** | 17 fiziksel tuşu yeniden ata, 4 katman arasında geçiş yap. |
+| **Makrolar** | Tek tuşla tekrarlanan kısayolları ve işlerini çalıştır. |
+| **RGB** | Tuş başına ARGB rengini seç, animasyonları düzenle. |
+| **Tuş testi** | Pad’de bastığın tuşları uygulama içinde anında gör. |
+| **Lua eklentileri** | Kendi eylemlerini yaz, Nexapad tuşlarına bağla. |
+| **Güncelleme** | Uygulama güncellemelerini Ayarlar bölümünden kontrol et. |
 
-## Uygulamadan kısa tur · v1.16.0
+## Uygulamadan bir görünüm
+
+Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad eşlemesi ortada; atanabilir tuş kodları altta. Uygulama arayüzü yeni sürümlerde değişebilir.
 
 <p align="center">
-  <img src="assets/nexapad-rmk-v1.16-demo.gif" alt="Nexapad RMK 1.16.0 uygulamasında Keymap, Lighting ve Macros ekranları" width="100%">
+  <img src="assets/nexapad-rmk-1.13.1.png" alt="Nexapad RMK 1.13.1 tuş düzenleme ekranı" width="100%">
 </p>
-
-<p align="center"><sub>Gerçek 1.16.0 uygulama görüntüleri: Keymap · Lighting · Macros</sub></p>
-
-<details>
-<summary>Her ekranı ayrı ve tam boy aç</summary>
-
-<p align="center"><a href="assets/nexapad-rmk-1.16.0.png"><img src="assets/nexapad-rmk-1.16.0.png" alt="Nexapad RMK 1.16.0 Keymap ekranı" width="100%"></a><br><sub>Keymap · tuş eşleme ve 4 katman</sub></p>
-<p align="center"><a href="assets/nexapad-rmk-1.16-lighting.png"><img src="assets/nexapad-rmk-1.16-lighting.png" alt="Nexapad RMK 1.16.0 Lighting ekranı" width="100%"></a><br><sub>Lighting · renk çarkı ve animasyon efektleri</sub></p>
-<p align="center"><a href="assets/nexapad-rmk-1.16-macros.png"><img src="assets/nexapad-rmk-1.16-macros.png" alt="Nexapad RMK 1.16.0 Macros ekranı" width="100%"></a><br><sub>Macros · adımlı makro düzenleyici</sub></p>
-
-</details>
-
----
 
 ## Sürüm hakkında
 
-### v1.16.0
+### v1.17.0
 
+- Yeni giriş ekranı: ortada cihaz kartı ve bağlantı durumu; üstüne gelince cihaz hafifçe kalkıyor, tıklayınca uygulama açılıyor.
+- Giriş ekranında tema ve Ayarlar düğmeleri; güncelleme varsa sürüm notlarını gösteren "Yeni sürüm" penceresi.
+- Diğer ekranlardaki Hub düğmesi giriş ekranını açar.
 - Renk çarkının altına ikinci favori sırası eklendi (renk ve parlaklık). Üstteki favori açıklaması kaldırıldı.
 - Tuş başına modda Ctrl/Shift + tık ile birden fazla tuş seçilebiliyor; seçili tuşların ışığı kapatılabiliyor.
 - Her efektin varsayılan hızı var: nefes 19, gökkuşağı 19, renk döngüsü 12, basınca parla 12, yılan 5. Elle ayarlanan hız efekt için hatırlanıyor.
@@ -60,7 +46,10 @@ Nexapad RMK; tuş eşleme, makro, RGB aydınlatma ve Lua eklentilerini tek Windo
 - Kapalı efektinde kaydırıcılar, tek renk ve tuş başınada hız gizli; basınca parlada "Parlama süresi".
 - Uygulama padde etkin katmanı canlı izliyor; pad görünümü o katmanın ışığını gösteriyor.
 - Katman geçişi hızlandı: pad değişimi uygulamaya anında bildiriyor, tutma süresi 150 ms, ışık geçişi 40 ms.
-- Firmware 1.5.0: yeni UF2'yi yüklemek gerekiyor.
+- Tepside ya da simge durumundayken çizim ve pad yoklaması yapılmıyor.
+- Ayarlar'da üç logodan biri seçilebiliyor (pencere ve tepsi ikonu).
+- Plugin eylemleri gerçek özel tuş (User0-31): bilgisayara tuş gitmiyor, pad uygulamaya doğrudan haber veriyor.
+- Firmware 1.6.0: yeni UF2'yi yüklemek gerekiyor. Plugin tuşlarını yeniden atamak gerekiyor.
 
 ### v1.15.0
 
@@ -105,7 +94,7 @@ Nexapad RMK; tuş eşleme, makro, RGB aydınlatma ve Lua eklentilerini tek Windo
 
 - Ayarlar’daki tek düğmeyle hem uygulama hem pad firmware’i güncellenebilir. İndirilen dosyalar yazılmadan önce SHA-256 ile doğrulanır.
 - Sürüm kartında bağlı pad’in firmware sürümü de gösterilir.
-- **Firmware 1.5.0’a geçiş için bir kez elle yükleme gerekir:** BOOTSEL basılıyken USB’ye tak ve `nexapad-rmk-firmware-1.5.0.uf2` dosyasını `RPI-RP2` sürücüsüne kopyala. Sonraki firmware güncellemeleri uygulamadan yapılabilir.
+- **Firmware 1.6.0’a geçiş için bir kez elle yükleme gerekir:** BOOTSEL basılıyken USB’ye tak ve `nexapad-rmk-firmware-1.6.0.uf2` dosyasını `RPI-RP2` sürücüsüne kopyala. Sonraki firmware güncellemeleri uygulamadan yapılabilir.
 
 ### v1.8.1
 
@@ -148,7 +137,7 @@ cd firmware
 cargo build --release
 ```
 
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.16.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele. V17 geçişinde uyumluluk için [Vibe Code rehberi](VIBE_CODE_V17_GECIS_REHBERI.md) dosyasını oku.
+Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.17.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
 
 ## Donanım
 
@@ -165,3 +154,4 @@ Hata bildirmek veya fikir paylaşmak için [Issue aç](https://github.com/mogret
 <div align="center">
 <sub>Nexapad RMK · Kendi tuşların, kendi akışın.</sub>
 </div>
+

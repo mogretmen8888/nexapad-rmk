@@ -82,7 +82,7 @@ index 000000000..9924a2f12
 +    }
 +}
 diff --git a/rmk-types/src/protocol/rynk/command.rs b/rmk-types/src/protocol/rynk/command.rs
-index 9fe9e2f30..2cebcfe48 100644
+index 9fe9e2f30..6bda4a293 100644
 --- a/rmk-types/src/protocol/rynk/command.rs
 +++ b/rmk-types/src/protocol/rynk/command.rs
 @@ -338,6 +338,30 @@ endpoints! {
@@ -116,6 +116,15 @@ index 9fe9e2f30..2cebcfe48 100644
      // 0x09xx is reserved for a relay to answer for itself; nothing needs it yet.
  }
  
+@@ -350,6 +374,8 @@ topics! {
+     SleepState = 0x8004: bool;
+     LedIndicatorChange = 0x8005: LedIndicator;
+     BatteryStatusChange = 0x8006: BatteryStatus;
++    // Nexapad: a User0..User31 key was pressed.
++    UserKey = 0x8007: u8;
+ }
+ 
+ /// The payload budget advertised to hosts must cover the largest payload
 diff --git a/rmk/src/config/via_keycode.rs b/rmk/src/config/via_keycode.rs
 index 6f36b273a..7ed038050 100644
 --- a/rmk/src/config/via_keycode.rs
@@ -167,7 +176,7 @@ index 6f36b273a..7ed038050 100644
              // TODO: backlight and rgb configuration
              warn!("Backlight and RGB configuration key not supported");
 diff --git a/rmk/src/host/rynk/handlers/status.rs b/rmk/src/host/rynk/handlers/status.rs
-index cb90206e6..72d52e1ed 100644
+index cb90206e6..3ccc25406 100644
 --- a/rmk/src/host/rynk/handlers/status.rs
 +++ b/rmk/src/host/rynk/handlers/status.rs
 @@ -9,7 +9,7 @@ use rmk_types::protocol::rynk::PeripheralStatus;
@@ -191,7 +200,7 @@ index cb90206e6..72d52e1ed 100644
 +
 +impl Handle<GetFwVersion> for RynkService<'_> {
 +    async fn handle(&self, _: ()) -> Result<u16, RynkError> {
-+        Ok(150)
++        Ok(160)
 +    }
 +}
 +
@@ -262,8 +271,28 @@ index 2a603eca8..c2e213f36 100644
              Cmd::GetLedIndicator => serve::<command::GetLedIndicator, _>(self, msg).await,
  
              Cmd::GetLayout => serve::<command::GetLayout, _>(self, msg).await,
+diff --git a/rmk/src/host/rynk/topics.rs b/rmk/src/host/rynk/topics.rs
+index 1f9013b92..b7f3ac9b1 100644
+--- a/rmk/src/host/rynk/topics.rs
++++ b/rmk/src/host/rynk/topics.rs
+@@ -24,6 +24,7 @@ pub(super) struct TopicSubscribers {
+ 
+ impl TopicSubscribers {
+     pub(super) fn new() -> Self {
++        crate::clear_user_keys();
+         Self {
+             layer: LayerChangeEvent::subscriber(),
+             wpm: WpmUpdateEvent::subscriber(),
+@@ -40,6 +41,7 @@ impl TopicSubscribers {
+     pub(super) async fn next_event(&mut self) -> TopicEvent {
+         crate::select_biased_with_feature! {
+             e = self.layer.next_event().fuse() => TopicEvent::LayerChange(*e),
++            e = crate::next_user_key().fuse() => TopicEvent::UserKey(e),
+             e = self.wpm.next_event().fuse() => TopicEvent::WpmUpdate(*e),
+             e = self.conn.next_event().fuse() => TopicEvent::ConnectionChange(e.0),
+             e = self.sleep.next_event().fuse() => TopicEvent::SleepState(*e),
 diff --git a/rmk/src/keyboard.rs b/rmk/src/keyboard.rs
-index d3ca92351..fbee97d89 100644
+index d3ca92351..c0b361c6a 100644
 --- a/rmk/src/keyboard.rs
 +++ b/rmk/src/keyboard.rs
 @@ -269,6 +269,13 @@ impl<'a> Keyboard<'a> {
@@ -280,7 +309,7 @@ index d3ca92351..fbee97d89 100644
          // Report activity for sleep management
          report_activity();
  
-@@ -618,7 +625,11 @@ impl<'a> Keyboard<'a> {
+@@ -618,10 +625,19 @@ impl<'a> Keyboard<'a> {
              Action::OneShotLayer(l) => self.process_action_osl(l, event),
              Action::OneShotModifier(m) => self.process_action_osm(m, event).await,
              Action::OneShotKey(_k) => warn!("One-shot key is not supported: {:?}", action),
@@ -292,8 +321,17 @@ index d3ca92351..fbee97d89 100644
 +            }
              Action::KeyboardControl(c) => self.process_action_keyboard_control(c, event).await,
              Action::Special(special_key) => warn!("SpecialKey variant not supported: {:?}", special_key),
-             Action::User(id) => self.process_user(id, event).await,
-@@ -887,17 +898,17 @@ impl<'a> Keyboard<'a> {
+-            Action::User(id) => self.process_user(id, event).await,
++            Action::User(id) => {
++                if event.pressed {
++                    crate::user_key_pressed(id);
++                }
++                self.process_user(id, event).await
++            }
+             Action::TriLayerLower | Action::TriLayerUpper => {
+                 self.keymap
+                     .hold_layer(if matches!(action, Action::TriLayerLower) { 1 } else { 2 }, event);
+@@ -887,17 +903,17 @@ impl<'a> Keyboard<'a> {
                      let modifiers = ModifierCombination::new().with_left_shift(shift);
                      self.update_output(press, Output::Key(key), ModifierCombination::new());
                      self.send_keyboard_report(modifiers).await;
@@ -368,10 +406,10 @@ index f0e41a670..e2d21d60e 100644
      }
  
 diff --git a/rmk/src/lib.rs b/rmk/src/lib.rs
-index d7cf21cb5..025ae62f5 100644
+index d7cf21cb5..4ed023c89 100644
 --- a/rmk/src/lib.rs
 +++ b/rmk/src/lib.rs
-@@ -219,3 +219,229 @@ pub async fn initialize_keymap_and_storage<
+@@ -219,3 +219,251 @@ pub async fn initialize_keymap_and_storage<
  
      (keymap, storage)
  }
@@ -384,6 +422,28 @@ index d7cf21cb5..025ae62f5 100644
 +
 +pub use rmk_types::lighting::Lighting;
 +use rmk_types::lighting::{ALL_LEDS, LIGHT_LAYERS, LayerLighting};
++
++/// Nexapad: pressed User keys waiting to be pushed to the host, with their press time.
++static USER_KEYS: embassy_sync::channel::Channel<embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex, (u8, u32), 8> =
++    embassy_sync::channel::Channel::new();
++
++pub(crate) fn user_key_pressed(id: u8) {
++    let _ = USER_KEYS.try_send((id, embassy_time::Instant::now().as_millis() as u32));
++}
++
++pub(crate) fn clear_user_keys() {
++    while USER_KEYS.try_receive().is_ok() {}
++}
++
++/// Presses nobody picked up within half a second are dropped, so they never run late.
++pub(crate) async fn next_user_key() -> u8 {
++    loop {
++        let (id, at) = USER_KEYS.receive().await;
++        if (embassy_time::Instant::now().as_millis() as u32).wrapping_sub(at) < 500 {
++            return id;
++        }
++    }
++}
 +
 +/// Nexapad: highest active layer, written by the keymap.
 +pub static ACTIVE_LAYER: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);

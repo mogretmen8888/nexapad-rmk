@@ -1,6 +1,6 @@
 //! v17 sayfalari. Butun olculer v17'nin CSS degerleridir (1920x1032).
 use crate::paint::*;
-use crate::{keycodes, led_index, pad, update, App, Cat, LAYERS};
+use crate::{home, keycodes, led_index, pad, update, App, Cat, LAYERS};
 use rmk_types::lighting::Lighting;
 use eframe::egui::{self, pos2, vec2, Align2, Color32, Rect, Sense, Shape, Stroke, Ui};
 use std::sync::atomic::Ordering;
@@ -77,7 +77,7 @@ fn row(ui: &Ui, id: impl std::hash::Hash, r: Rect, round: f32, active: bool, lab
 }
 
 /// Sag ustten sola dogru yerlesen hap dugme; genisligini doner
-fn pill(ui: &Ui, id: &str, right: f32, y: f32, label: &str, fillc: Color32, color: Color32, px: f32, h: f32) -> (bool, f32) {
+pub(crate) fn pill(ui: &Ui, id: &str, right: f32, y: f32, label: &str, fillc: Color32, color: Color32, px: f32, h: f32) -> (bool, f32) {
     let w = width(ui, label, reg(14.0)) + 2.0 * px;
     (button(ui, id, rect(right - w, y, w, h), h / 2.0, fillc, label, reg(14.0), color), w)
 }
@@ -87,16 +87,20 @@ impl App {
         let t = theme(self.settings.light_theme);
         ui.painter().rect_filled(rect(0.0, 0.0, W, H), 0.0, t.bg);
         self.solid.clear();
-        self.header(ui, t);
+        if self.tab != home::HOME {
+            self.header(ui, t);
+        }
         match self.tab {
             0 => self.keys_tab(ui, t),
             1 => self.test_tab(ui, t),
             2 => self.plugins_tab(ui, t),
+            home::HOME => self.home_tab(ui, t),
             _ => self.settings_tab(ui, t),
         }
         if self.confirm_test {
             self.confirm_dialog(ui, t);
         }
+        self.enter_fade(ui, t);
         // siyah arka plana tiklama secimi birakir; panel ve kasa ici birakmaz
         if let Some(p) = self.bg_press.take() {
             if self.tab == 0 && !self.confirm_test && !self.solid.iter().any(|r| r.contains(p)) {
@@ -114,13 +118,16 @@ impl App {
         }
     }
 
-    fn set_theme(&mut self, light: bool) {
+    pub(crate) fn set_theme(&mut self, light: bool) {
         self.settings.light_theme = light;
         self.settings.save();
     }
 
     fn header(&mut self, ui: &mut Ui, t: Theme) {
-        let name = text(ui, pos2(28.0, 32.0), Align2::LEFT_CENTER, "Nexapad", bold(17.0), t.text);
+        if button(ui, "home", rect(20.0, 14.0, 60.0, 36.0), 18.0, t.seg, "Hub", reg(14.0), t.text) {
+            self.go_home();
+        }
+        let name = text(ui, pos2(92.0, 32.0), Align2::LEFT_CENTER, "Nexapad", bold(17.0), t.text);
         let (state, color) = match (self.connected, self.vsys) {
             (true, Some(mv)) => (format!("Bağlı, {:.2} V", mv as f32 / 1000.0), t.mute),
             (true, None) => ("Bağlı".into(), t.mute),
@@ -129,7 +136,7 @@ impl App {
         let old = self.connected && self.old_firmware;
         text(ui, pos2(name.right() + 12.0, 32.0), Align2::LEFT_CENTER, state, reg(14.0), color);
         if old {
-            text(ui, pos2(28.0, 52.0), Align2::LEFT_CENTER, "Pad firmware'i eski: 1.3.0 UF2 yükle", reg(12.0), RED);
+            text(ui, pos2(92.0, 52.0), Align2::LEFT_CENTER, "Pad firmware'i eski: 1.3.0 UF2 yükle", reg(12.0), RED);
         }
         self.solid.push(rect(W / 2.0 - 210.0, 14.0, 420.0, 39.0));
         if let Some(i) = segmented(ui, "tabs", W / 2.0, 14.0, &["Tuşlar", "Tuş testi", "Pluginler", "Ayarlar"], self.tab, (18.0, 7.0), (3.0, 2.0), (11.0, 8.0), t) {
@@ -1230,6 +1237,10 @@ impl App {
         let mut toggle = None;
         scroll(ui, Rect::from_min_max(pos2(x, 182.0), pos2(x + w + 14.0, H - 16.0)), "plugins", |ui| {
             ui.spacing_mut().item_spacing.y = 14.0;
+            let fw = crate::device::FIRMWARE.load(std::sync::atomic::Ordering::SeqCst);
+            if fw > 0 && fw < crate::device::USER_KEY_FW {
+                ui.colored_label(RED, "Plugin tuşları için pad'e 1.6.0 UF2 yükle.");
+            }
             if let Some(e) = &self.plugins.last_error {
                 ui.colored_label(RED, e);
             }
@@ -1330,6 +1341,10 @@ impl App {
                     self.set_theme(*light);
                 }
             }
+            let r = line(ui, 32.0);
+            text(ui, r.left_bottom() - vec2(0.0, 10.0), Align2::LEFT_CENTER, "Logo", bold(18.0), t.text);
+            let r = line(ui, 150.0);
+            self.logo_row(ui, t, r);
             let tray_hint = if self.tray.is_some() { "Pencere kapansa da uygulama açık kalır" } else { "Tepsi ikonu oluşturulamadı; pencere kapatılınca uygulama kapanır" };
             let opts = [
                 ("Ayrıntılı süre logları", "Her http isteğini kaydeder", self.settings.debug_log),
@@ -1351,6 +1366,39 @@ impl App {
             text(ui, r.left_bottom() - vec2(0.0, 10.0), Align2::LEFT_CENTER, "Sürüm", bold(18.0), t.text);
             self.version_rows(ui, t, w);
         });
+    }
+
+    pub(crate) fn load_logos(&mut self, ctx: &egui::Context) {
+        if self.logo_tex.is_empty() {
+            let n = crate::tray::LOGO_BIG as usize;
+            for i in 0..crate::tray::LOGOS {
+                let image = egui::ColorImage::from_rgba_unmultiplied([n, n], crate::tray::logo_rgba(i, true));
+                self.logo_tex.push(ctx.load_texture(format!("logo{i}"), image, egui::TextureOptions::LINEAR));
+            }
+        }
+    }
+
+    /// Logolar yan yana; secili olanin etrafinda cizgi
+    fn logo_row(&mut self, ui: &mut Ui, t: Theme, row: Rect) {
+        self.load_logos(ui.ctx());
+        ui.painter().rect_filled(row, 14.0, t.panel);
+        let step = row.width() / crate::tray::LOGOS as f32;
+        for i in 0..crate::tray::LOGOS {
+            let center = pos2(row.left() + step * (i as f32 + 0.5), row.center().y);
+            let p = hit(ui, ("logo", i), Rect::from_center_size(center, vec2(128.0, 128.0)));
+            if self.settings.app_icon as usize == i {
+                ui.painter().rect_stroke(p.rect.expand(2.0), 30.0, Stroke::new(3.0_f32, t.text));
+            } else if p.resp.hovered() {
+                ui.painter().rect_filled(p.rect, 28.0, t.seg);
+            }
+            let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+            ui.painter().image(self.logo_tex[i].id(), p.rect.shrink(10.0), uv, Color32::WHITE);
+            if p.resp.clicked() {
+                self.settings.app_icon = i as u8;
+                self.settings.save();
+                ui.ctx().request_repaint();
+            }
+        }
     }
 
     fn version_rows(&mut self, ui: &mut Ui, t: Theme, w: f32) {

@@ -1,3 +1,6 @@
+- Yeni giriş ekranı: ortada cihaz kartı ve bağlantı durumu; üstüne gelince cihaz hafifçe kalkıyor, tıklayınca uygulama açılıyor.
+- Giriş ekranında tema ve Ayarlar düğmeleri; güncelleme varsa sürüm notlarını gösteren "Yeni sürüm" penceresi.
+- Diğer ekranlardaki Hub düğmesi giriş ekranını açar.
 - Renk çarkının altına ikinci favori sırası eklendi (renk ve parlaklık). Üstteki favori açıklaması kaldırıldı.
 - Tuş başına modda Ctrl/Shift + tık ile birden fazla tuş seçilebiliyor; seçili tuşların ışığı kapatılabiliyor.
 - Her efektin varsayılan hızı var: nefes 19, gökkuşağı 19, renk döngüsü 12, basınca parla 12, yılan 5. Elle ayarlanan hız efekt için hatırlanıyor.
@@ -6,4 +9,7 @@
 - Kapalı efektinde kaydırıcılar, tek renk ve tuş başınada hız gizli; basınca parlada "Parlama süresi".
 - Uygulama padde etkin katmanı canlı izliyor; pad görünümü o katmanın ışığını gösteriyor.
 - Katman geçişi hızlandı: pad değişimi uygulamaya anında bildiriyor, tutma süresi 150 ms, ışık geçişi 40 ms.
-- Firmware 1.5.0: yeni UF2'yi yüklemek gerekiyor.
+- Tepside ya da simge durumundayken çizim ve pad yoklaması yapılmıyor.
+- Ayarlar'da üç logodan biri seçilebiliyor (pencere ve tepsi ikonu).
+- Plugin eylemleri gerçek özel tuş (User0-31): bilgisayara tuş gitmiyor, pad uygulamaya doğrudan haber veriyor.
+- Firmware 1.6.0: yeni UF2'yi yüklemek gerekiyor. Plugin tuşlarını yeniden atamak gerekiyor.
