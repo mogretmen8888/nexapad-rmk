@@ -10,7 +10,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.18.7)</strong></a> ·
+    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.18.8)</strong></a> ·
     <a href="#özellikler">Özellikler</a> ·
     <a href="#ekran-görüntüleri">Görseller</a> ·
     <a href="#kurulum">Kurulum</a> ·
@@ -71,7 +71,11 @@
 
 ## Sürüm Notları
 
-### v1.18.7 *(Güncel)*
+### v1.18.8 *(Güncel)*
+
+- Logo değiştirince sabitlenen görev çubuğu ve kısayol ikonları da güncelleniyor.
+
+### v1.18.7
 
 - Logo değiştirince görev çubuğundaki ikon da değişiyor.
 

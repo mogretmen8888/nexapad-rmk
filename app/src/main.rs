@@ -631,6 +631,10 @@ impl eframe::App for App {
         // tepside gizli acilista da uygulansin diye cizimden once
         if self.applied_icon != Some(self.settings.app_icon) {
             let kind = self.settings.app_icon;
+            // acilista yalnizca varsayilandan farkli logo icin (kurulum kisayollari yeniler)
+            if self.applied_icon.is_some() || kind != 0 {
+                tray::update_shortcuts(kind as usize);
+            }
             self.applied_icon = Some(kind);
             ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(std::sync::Arc::new(logo_icon(kind)))));
             self.win.set_taskbar_icon(kind as usize);

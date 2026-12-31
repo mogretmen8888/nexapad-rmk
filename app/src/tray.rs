@@ -50,6 +50,56 @@ pub fn logo_rgba(kind: usize, big: bool) -> &'static [u8] {
     if big { large } else { small }
 }
 
+/// Sabitlenmis / masaustu / Baslat kisayollari ikonu kisayoldan alir: onlari da secili logoya cevirir.
+#[cfg(windows)]
+pub fn update_shortcuts(kind: usize) {
+    use std::os::windows::process::CommandExt;
+    let (Some(dir), Ok(exe)) = (dirs::data_dir(), std::env::current_exe()) else { return };
+    let dir = dir.join("NexapadRMK");
+    let ico = dir.join(format!("logo{kind}.ico"));
+    let _ = std::fs::create_dir_all(&dir);
+    if std::fs::write(&ico, ico_bytes(kind)).is_err() {
+        return;
+    }
+    const SCRIPT: &str = r#"$w = New-Object -ComObject WScript.Shell; 
+$d = @("$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar", [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')); 
+Get-ChildItem -Path $d -Filter *.lnk -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $l = $w.CreateShortcut($_.FullName); 
+if ($l.TargetPath -eq $env:NX_EXE -or $l.TargetPath -like '*\nexapad-rmk.exe') { $l.IconLocation = "$env:NX_ICO,0"; $l.Save() } }; 
+ie4uinit.exe -show"#;
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
+        .env("NX_EXE", exe)
+        .env("NX_ICO", ico)
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .spawn();
+}
+
+#[cfg(not(windows))]
+pub fn update_shortcuts(_: usize) {}
+
+/// 128x128 RGBA logodan .ico dosyasi
+#[cfg(windows)]
+fn ico_bytes(kind: usize) -> Vec<u8> {
+    let n = LOGO_BIG;
+    let pixels = n * n * 4;
+    let mask = n / 8 * n;
+    // ICONDIR + tek giris (genislik, yukseklik, renk, 0, duzlem, bit, boyut, konum)
+    let mut out = vec![0, 0, 1, 0, 1, 0, n as u8, n as u8, 0, 0, 1, 0, 32, 0];
+    out.extend((40 + pixels + mask).to_le_bytes());
+    out.extend(22u32.to_le_bytes());
+    // BITMAPINFOHEADER (yukseklik iki kat: renk + maske)
+    for v in [40, n, n * 2, 1 | 32 << 16, 0, pixels + mask, 0, 0, 0, 0] {
+        out.extend(v.to_le_bytes());
+    }
+    for row in logo_rgba(kind, true).chunks_exact(n as usize * 4).rev() {
+        for p in row.chunks_exact(4) {
+            out.extend([p[2], p[1], p[0], p[3]]);
+        }
+    }
+    out.resize(out.len() + mask as usize, 0);
+    out
+}
+
 pub fn make_icon(kind: usize) -> Icon {
     Icon::from_rgba(logo_rgba(kind, false).to_vec(), 32, 32).expect("ikon")
 }
