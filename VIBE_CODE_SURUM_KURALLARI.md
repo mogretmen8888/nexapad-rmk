@@ -8,7 +8,7 @@ Yayınlama betiği `yukle.ps1` içindeki `Surum-Kaydet` işlevi, GitHub deposund
 
 - README’nin tek doğru kaynağı `kaynak/README.md` olsun.
 - Kapak ve ekran görüntüsü dosyaları `kaynak/assets/` içinde bulunsun.
-- Yayınlamadan sonra GitHub kökünde `README.md`, `assets/nexapad-hero.svg` ve `assets/nexapad-rmk-1.8.0.jpg` bulunduğunu doğrula.
+- Yayınlamadan sonra GitHub kökünde `README.md`, README’de kullanılan tüm `assets/` görsellerinin bulunduğunu doğrula.
 - `kaynak/README.md` veya gerekli görseller eksikse yayınlama. `yukle.ps1` içindeki koruma kontrolünü kaldırma.
 - README’yi sade bir şablonla değiştirme, görsel bağlantılarını silme ve README değişikliklerini sadece depo köküne yazıp bırakma.
 
@@ -38,7 +38,7 @@ Gerçek değişiklik yoksa madde uydurma. Firmware değişmediyse bunu ancak kul
 ## Yayın öncesi kontrol listesi
 
 - [ ] `kaynak/README.md` yeni sürümün gerçek değişikliklerini anlatıyor.
-- [ ] `kaynak/assets/nexapad-hero.svg` ve ekran görüntüsü pakette var.
+- [ ] README’de kullanılan tüm `kaynak/assets/` görselleri pakette var.
 - [ ] README’deki göreli görsel yolları, kaynak `kaynak/` içeriği depo köküne kopyalandığında doğru çalışıyor.
 - [ ] `yukle.ps1` eksik README veya görsel bulunduğunda GitHub dosyalarını silmeden önce hata veriyor.
 - [ ] Firmware `.uf2`, kurulum notu, uygulama sürümü ve değişiklik günlüğü birbiriyle tutarlı.

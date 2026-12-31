@@ -145,10 +145,16 @@ impl App {
         }
         // baglanti durumu: tema simgesinin altinda, kucuk nokta + yazi
         let (state, dot) = if self.connected { ("Bağlı", GREEN) } else { ("Aranıyor…", RED) };
-        let edge = W + (ui.ctx().screen_rect().width() - W).max(0.0) / 2.0;
-        let x = edge - 28.0 - width(ui, state, reg(12.0));
-        ui.painter().circle_filled(pos2(x - 9.0, 18.0), 3.5, dot);
-        text(ui, pos2(x, 18.0), Align2::LEFT_CENTER, state, reg(12.0), t.mute);
+        // tema simgesinin tam ortasina hizalanir; tasarim alaninin disina tasabildigi icin kirpma pencereye acilir
+        let screen = ui.ctx().screen_rect().size();
+        let off = crate::titlebar::canvas_offset(screen);
+        let center = screen.x - off.x - 276.0;
+        let x = center - (width(ui, state, reg(12.0)) + 13.0) / 2.0;
+        let clip = ui.clip_rect();
+        ui.set_clip_rect(Rect::from_min_size(egui::Pos2::ZERO - off, screen));
+        ui.painter().circle_filled(pos2(x + 3.5, 14.0), 3.5, dot);
+        text(ui, pos2(x + 13.0, 14.0), Align2::LEFT_CENTER, state, reg(12.0), t.mute);
+        ui.set_clip_rect(clip);
     }
 
     // ================= Tuslar sekmesi =================

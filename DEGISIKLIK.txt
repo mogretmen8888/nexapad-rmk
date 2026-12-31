@@ -1,3 +1,7 @@
+1.18.2
+- "Bağlı" yazısının pencere kenarında kesilmesi düzeltildi.
+- README görselleri yenilendi ve yükleme betiği yeni görsellerle çalışacak şekilde düzeltildi.
+
 1.18.1
 - Koyu temada yeni renk tonları: zemin, üst bar, paneller ve kontroller.
 - Panellere ince kenarlık eklendi.
