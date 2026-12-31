@@ -93,6 +93,8 @@ impl App {
         let t = theme(self.settings.light_theme);
         ui.painter().rect_filled(rect(0.0, 0.0, W, H), 0.0, t.bg);
         self.solid.clear();
+        // tus testine giris / cikis gecisi
+        self.test_k = self.tw_test.get(ui, if self.tab == 1 { 1.0 } else { 0.0 });
         if self.tab != home::HOME {
             self.header(ui, t);
         }
@@ -163,12 +165,13 @@ impl App {
         let side = 1.0 - q;
         let side_on = !(self.menu == 1 || self.menu == 2);
         // pad kutusu: 28+100 sol bosluk, uc kolon "space-between"
-        let pad_min = pos2(W / 2.0 - 300.0 + 580.0 * q, 64.0 - 11.0);
+        let k = self.test_k;
+        let pad_min = pos2(W / 2.0 - 300.0 + 580.0 * q * (1.0 - k), 53.0 + (196.0 - 53.0) * k);
         if side > 0.01 {
-            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), side);
+            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), side * (1.0 - k));
             if !side_on {
                 l.disable();
-                l.set_opacity(side);
+                l.set_opacity(side * (1.0 - k));
             }
             self.side_cards(&mut l, t);
             self.bottom_panel(&mut l, t);
@@ -179,15 +182,15 @@ impl App {
         let show_macro = self.tw_macro.get(ui, if self.menu == 1 { 1.0 } else { 0.0 });
         if show_light > 0.01 {
             let x = 28.0 - 140.0 * (1.0 - show_light);
-            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), show_light);
+            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), show_light * (1.0 - k));
             self.light_panel(&mut l, t, x);
             let x = 1168.0 + 140.0 * (1.0 - show_light);
-            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), show_light);
+            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), show_light * (1.0 - k));
             self.slider_card(&mut l, t, x);
         }
         if show_macro > 0.01 {
             let x = 28.0 - 140.0 * (1.0 - show_macro);
-            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), show_macro);
+            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), show_macro * (1.0 - k));
             self.macro_panel(&mut l, t, x);
         }
         if self.menu != 2 {
@@ -1154,6 +1157,12 @@ impl App {
     // ================= Tus testi =================
     fn test_tab(&mut self, ui: &mut Ui, t: Theme) {
         let c = W / 2.0;
+        let k = self.test_k;
+        // pad, keymap'teki yerinden test konumuna kayar; yazilar belirir
+        let from = if self.menu == 1 || self.menu == 2 { 580.0 } else { 0.0 };
+        let pad_min = pos2(c - 300.0 + from * (1.0 - k), 53.0 + (196.0 - 53.0) * k);
+        let full = ui.opacity();
+        ui.set_opacity(full * k);
         text(ui, pos2(c, 116.0), Align2::CENTER_CENTER, "Tuş testi", bold(24.0), t.text);
         text(ui, pos2(c, 154.0), Align2::CENTER_CENTER, "Parlayan tuş şu an basılı, kehribar yazı daha önce basıldı.", reg(14.0), t.mute);
         let warn = if !self.connected {
@@ -1172,7 +1181,9 @@ impl App {
             None => ("Keymap açık: bastığın tuşlar bilgisayara gider.".to_string(), t.mute),
         };
         text(ui, pos2(c, 180.0), Align2::CENTER_CENTER, status, reg(14.0), color);
-        self.pad(ui, pos2(c - 300.0, 196.0), true);
+        ui.set_opacity(full);
+        self.pad(ui, pad_min, true);
+        ui.set_opacity(full * k);
         let pressed: Vec<String> = (0..crate::layout::count()).filter(|&i| self.pressed(i)).map(|i| self.key_name(self.layer, i)).collect();
         let pressed = if pressed.is_empty() { "-".to_string() } else { pressed.join(", ") };
         text(ui, pos2(c, 808.0), Align2::CENTER_CENTER, format!("Basılı: {pressed}"), reg(14.0), t.mute);
@@ -1187,6 +1198,7 @@ impl App {
         if button(ui, "reset", rect(c + 35.0, 836.0, 140.0, 41.0), 20.0, t.seg, "Sıfırla", reg(14.0), t.text) {
             self.seen = [false; 18];
         }
+        ui.set_opacity(full);
     }
 
     // ================= Pluginler =================
@@ -1294,7 +1306,10 @@ impl App {
 
     // ================= Ayarlar =================
     fn settings_tab(&mut self, ui: &mut Ui, t: Theme) {
-        let (x, w) = ((W - 720.0) / 2.0, 720.0);
+        // ikiye bolunmus: solda ayarlar, sagda pluginler (ayri kaydirilir)
+        let w = 720.0;
+        let (x, right) = (W / 2.0 - w - 50.0, W / 2.0 + 50.0);
+        ui.painter().vline(W / 2.0, 90.0..=(H - 26.0), Stroke::new(1.0_f32, t.seg));
         scroll(ui, Rect::from_min_max(pos2(x, 64.0), pos2(x + w + 14.0, H)), "settings", |ui| {
             ui.spacing_mut().item_spacing.y = 14.0;
             ui.add_space(26.0);
@@ -1343,6 +1358,11 @@ impl App {
             let r = line(ui, 200.0);
             crate::paint::glass(&ui.painter(), r, 14.0, t);
             self.save_panel(ui, t, r);
+            ui.add_space(26.0);
+        });
+        scroll(ui, Rect::from_min_max(pos2(right, 64.0), pos2(right + w + 14.0, H)), "settings-plugins", |ui| {
+            ui.spacing_mut().item_spacing.y = 14.0;
+            ui.add_space(26.0);
             self.plugins_section(ui, t, w);
             ui.add_space(26.0);
         });

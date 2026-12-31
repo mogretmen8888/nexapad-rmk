@@ -123,6 +123,8 @@ struct App {
     show_log: bool,
     hover: String,
     tw_panel: paint::Tween,
+    tw_test: paint::Tween,
+    test_k: f32,
     tw_light: paint::Tween,
     tw_macro: paint::Tween,
 }
@@ -228,6 +230,8 @@ impl App {
             show_log: false,
             hover: String::new(),
             tw_panel: Default::default(),
+            tw_test: Default::default(),
+            test_k: 0.0,
             tw_light: Default::default(),
             tw_macro: Default::default(),
         }
