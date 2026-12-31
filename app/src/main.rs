@@ -633,6 +633,7 @@ impl eframe::App for App {
             let kind = self.settings.app_icon;
             self.applied_icon = Some(kind);
             ctx.send_viewport_cmd(egui::ViewportCommand::Icon(Some(std::sync::Arc::new(logo_icon(kind)))));
+            self.win.set_taskbar_icon(kind as usize);
             if let Some(tray) = &self.tray {
                 let _ = tray.set_icon(Some(tray::make_icon(kind as usize)));
             }

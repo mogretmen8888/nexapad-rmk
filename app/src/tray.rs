@@ -22,6 +22,11 @@ mod win {
         pub fn IsIconic(hwnd: *mut c_void) -> i32;
         pub fn PostMessageW(hwnd: *mut c_void, msg: u32, wparam: usize, lparam: isize) -> i32;
     }
+    #[link(name = "user32")]
+    extern "system" {
+        pub fn CreateIcon(inst: *mut c_void, w: i32, h: i32, planes: u8, bpp: u8, and: *const u8, xor: *const u8) -> isize;
+    }
+    pub const WM_SETICON: u32 = 0x0080;
     pub const SW_HIDE: i32 = 0;
     pub const SW_SHOW: i32 = 5;
     pub const SW_SHOWMINNOACTIVE: i32 = 7;
@@ -80,6 +85,28 @@ impl WinCtl {
         } else {
             Some(v as *mut std::ffi::c_void)
         }
+    }
+
+    /// gorev cubugu buyuk ikonu kullanir; egui yalnizca kucuk ikonu degistiriyor
+    pub fn set_taskbar_icon(&self, kind: usize) {
+        #[cfg(windows)]
+        if let Some(h) = self.native() {
+            let mut bgra = logo_rgba(kind, true).to_vec();
+            for p in bgra.chunks_exact_mut(4) {
+                p.swap(0, 2);
+            }
+            let n = LOGO_BIG as i32;
+            let mask = vec![0u8; (n / 8 * n) as usize];
+            unsafe {
+                let icon = win::CreateIcon(std::ptr::null_mut(), n, n, 1, 32, mask.as_ptr(), bgra.as_ptr());
+                if icon != 0 {
+                    // 1 = ICON_BIG
+                    win::PostMessageW(h, win::WM_SETICON, 1, icon);
+                }
+            }
+        }
+        #[cfg(not(windows))]
+        let _ = kind;
     }
 
     pub fn is_visible(&self) -> bool {

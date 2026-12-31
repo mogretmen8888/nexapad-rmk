@@ -10,7 +10,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.18.6)</strong></a> ·
+    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.18.7)</strong></a> ·
     <a href="#özellikler">Özellikler</a> ·
     <a href="#ekran-görüntüleri">Görseller</a> ·
     <a href="#kurulum">Kurulum</a> ·
@@ -71,7 +71,11 @@
 
 ## Sürüm Notları
 
-### v1.18.6 *(Güncel)*
+### v1.18.7 *(Güncel)*
+
+- Logo değiştirince görev çubuğundaki ikon da değişiyor.
+
+### v1.18.6
 
 - Tester menüsüne geçiş animasyonu eklendi.
 
