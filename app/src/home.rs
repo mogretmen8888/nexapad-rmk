@@ -1,15 +1,14 @@
 //! Giris ekrani: ortada cihaz karti, sagda ayarlar / tema, guncelleme varsa "Yeni surum" penceresi.
 use crate::paint::*;
-use crate::views::pill;
 use crate::{update, App};
-use eframe::egui::{self, pos2, vec2, Align2, Color32, Id, LayerId, Order, Rect, Sense, Stroke, Ui};
+use eframe::egui::{self, pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, Ui};
 
 pub const HOME: usize = 4;
 
 impl App {
     pub(crate) fn go_home(&mut self) {
         // tus testi vb. sekmeden cikis: main.rs test modunu kendisi kapatir
-        (self.tab, self.confirm_test, self.update_open) = (HOME, false, false);
+        (self.tab, self.update_open) = (HOME, false);
     }
 
     /// Cihaza girince ekran zeminden yumusakca acilir
@@ -26,19 +25,7 @@ impl App {
     }
 
     pub(crate) fn home_tab(&mut self, ui: &mut Ui, t: Theme) {
-        text(ui, pos2(28.0, 32.0), Align2::LEFT_CENTER, "Nexapad", bold(17.0), t.text);
-        let (clicked, w) = pill(ui, "h-set", W - 28.0, 14.0, "Ayarlar", t.seg, t.text, 16.0, 36.0);
-        if clicked {
-            self.tab = 3;
-        }
-        let light = self.settings.light_theme;
-        let label = if light { "Açık tema" } else { "Koyu tema" };
-        let (clicked, w2) = pill(ui, "h-theme", W - 36.0 - w, 14.0, label, t.seg, t.text, 16.0, 36.0);
-        if clicked {
-            self.set_theme(!light);
-        }
         self.device_card(ui, t);
-        self.update_popup(ui, t, W - 44.0 - w - w2);
     }
 
     fn device_card(&mut self, ui: &mut Ui, t: Theme) {
@@ -61,9 +48,6 @@ impl App {
         ui.painter().circle_filled(pos2(x + 5.0, y), 5.0 * p.scale, dot);
         let mut info = state.to_string();
         if self.connected {
-            if let Some(mv) = self.vsys {
-                info += &format!(",  {:.2} V", mv as f32 / 1000.0);
-            }
             info += &format!(",  katman {}", self.dev_layer);
         }
         text(ui, pos2(x + 20.0, y), Align2::LEFT_CENTER, info, reg(16.0 * p.scale), t.mute);
@@ -75,15 +59,11 @@ impl App {
         let area = Rect::from_min_max(card.min, pos2(card.right(), foot));
         let target = area.center() - vec2(0.0, 14.0 * k);
         let scale = 0.8 * p.scale * (1.0 + 0.025 * k);
-        let id = LayerId::new(Order::Middle, Id::new("home-pad"));
-        // ana katmanin kaydirmasi (main.rs ile ayni hesap)
-        let offset = ((ui.ctx().screen_rect().size() - vec2(W, H)) / 2.0).max(egui::Vec2::ZERO);
+        // gercek boyutunda cizilir (katman kucultme yok): yazilar ve kenarlar net kalir
+        self.pad_zoom = scale;
         // pad() kutusunun merkezi: (300, 290)
-        let translation = offset + target.to_vec2() - vec2(300.0, 290.0) * scale;
-        ui.ctx().set_transform_layer(id, egui::emath::TSTransform::new(translation, scale));
-        let mut pad_ui = Ui::new(ui.ctx().clone(), id, Id::new("home-pad-ui"), egui::UiBuilder::new().max_rect(rect(-200.0, -200.0, 1000.0, 1000.0)));
-        pad_ui.set_clip_rect(rect(-200.0, -200.0, 1000.0, 1000.0));
-        self.pad(&mut pad_ui, pos2(0.0, 0.0), false);
+        self.pad(ui, target - vec2(300.0, 290.0) * scale, false);
+        self.pad_zoom = 1.0;
 
         if p.resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -96,7 +76,7 @@ impl App {
     }
 
     /// "Yeni surum" hapi; ustune gelince altinda surum notlari ve Guncelle dugmesi acilir
-    fn update_popup(&mut self, ui: &mut Ui, t: Theme, right: f32) {
+    pub(crate) fn update_popup(&mut self, ui: &mut Ui, t: Theme, right: f32, top: f32) {
         let update::State::Checked(latest) = self.updater.state() else {
             self.update_open = false;
             return;
@@ -106,8 +86,8 @@ impl App {
             return;
         };
         let w = width(ui, "Yeni sürüm", bold(14.0)) + 36.0;
-        let pill = rect(right - w, 14.0, w, 36.0);
-        button(ui, "h-upd", pill, 18.0, t.text, "Yeni sürüm", bold(14.0), t.panel);
+        let pill = rect(right - w, top, w, 32.0);
+        button(ui, "h-upd", pill, 16.0, t.text, "Yeni sürüm", bold(14.0), t.panel);
 
         let notes: Vec<&str> = latest.notes.lines().map(str::trim).filter(|l| !l.is_empty()).take(8).collect();
         let notes = if notes.is_empty() { "Sürüm notu yok.".to_string() } else { notes.join("\n") };
@@ -115,10 +95,14 @@ impl App {
         job.wrap.max_rows = 10;
         let galley = ui.painter().layout_job(job);
         let box_h = galley.size().y + 28.0;
-        let pop = rect((pill.center().x - 190.0).min(W - 408.0), 62.0, 380.0, 92.0 + box_h + 72.0);
+        let edge = ui.clip_rect().right();
+        let pop = rect((pill.center().x - 190.0).min(edge - 392.0), pill.bottom() + 12.0, 380.0, 92.0 + box_h + 72.0);
 
         // hap ile pencere arasindaki bosluk da "uzerinde" sayilir
-        let over = ui.rect_contains_pointer(pill.expand2(vec2(0.0, 14.0))) || (self.update_open && ui.rect_contains_pointer(pop));
+        // cubuk katman alaninin disinda kaldigi icin imlec elle tasarim koordinatina cevrilir
+        let off = crate::titlebar::canvas_offset(ui.ctx().screen_rect().size());
+        let at = ui.input(|i| i.pointer.hover_pos()).map(|p| p - off);
+        let over = at.is_some_and(|p| pill.expand2(vec2(0.0, 14.0)).contains(p) || (self.update_open && pop.contains(p)));
         self.update_open = over;
         let a = ui.ctx().animate_bool_with_time(Id::new("h-pop"), over, 0.18);
         if a <= 0.0 {
@@ -126,7 +110,7 @@ impl App {
         }
         let k = bezier(0.3, 0.8, 0.25, 1.0, a);
         let pop = pop.translate(vec2(0.0, -10.0 * (1.0 - k)));
-        let l = layer(ui, rect(0.0, 0.0, W, H), k);
+        let l = layer(ui, ui.clip_rect(), k);
         l.interact(pop, Id::new("h-pop-bg"), Sense::click());
         soft(&l, &[pop.left_top(), pop.right_top(), pop.right_bottom(), pop.left_bottom()], Color32::BLACK, 0.35 * k, 26.0, false);
         l.painter().rect_filled(pop, 18.0, t.panel);

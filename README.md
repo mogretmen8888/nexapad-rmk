@@ -33,11 +33,24 @@ Nexapad RMK 1.8.0’ın tuş düzenleme ekranı. Katman seçimi üstte, makropad
 
 ## Sürüm hakkında
 
+### v1.18.0
+
+- Tuş testinde keymap kilidi artık düğmeyle açılabiliyor.
+
 ### v1.17.0
 
+- Özel başlık çubuğu: NEXASTUDIO giriş ekranını açar; yeni sürüm, tema, ışık, ayarlar ve pencere düğmeleri çubukta.
+- Tuş testine onaysız girilir; keymap kilidi ayrı düğmeyle açılır.
+- Üst menü: Keymap, Macros, Lighting, Tester, Ayarlar; soldaki menü kaldırıldı.
+- Save + Load ve Pluginler Ayarlar'a taşındı.
+- Alt katmandan gelen (Trns) tuş yazıları daha koyu.
+- Tepsi ikonuna tek tık uygulamayı açar.
+- Transparan (Trns) tuşta alt katmandaki tuş soluk ve salt okunur görünür.
+- Pad voltajı Ayarlar'a taşındı; bağlantı durumu noktasıyla tema düğmesinin altında.
+- 3D pad için 4x kenar yumuşatma (desteklemeyen ekran kartında kapalı açılır).
 - Yeni giriş ekranı: ortada cihaz kartı ve bağlantı durumu; üstüne gelince cihaz hafifçe kalkıyor, tıklayınca uygulama açılıyor.
 - Giriş ekranında tema ve Ayarlar düğmeleri; güncelleme varsa sürüm notlarını gösteren "Yeni sürüm" penceresi.
-- Diğer ekranlardaki Hub düğmesi giriş ekranını açar.
+-
 - Renk çarkının altına ikinci favori sırası eklendi (renk ve parlaklık). Üstteki favori açıklaması kaldırıldı.
 - Tuş başına modda Ctrl/Shift + tık ile birden fazla tuş seçilebiliyor; seçili tuşların ışığı kapatılabiliyor.
 - Her efektin varsayılan hızı var: nefes 19, gökkuşağı 19, renk döngüsü 12, basınca parla 12, yılan 5. Elle ayarlanan hız efekt için hatırlanıyor.
@@ -137,7 +150,7 @@ cd firmware
 cargo build --release
 ```
 
-Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.17.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
+Kurulum, sürüm ve firmware notları için [BENI-OKU](dagitim/BENI-OKU-1.18.0.txt) ile [değişiklik günlüğünü](DEGISIKLIK.txt) incele.
 
 ## Donanım
 

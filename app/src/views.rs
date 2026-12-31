@@ -93,17 +93,14 @@ impl App {
         match self.tab {
             0 => self.keys_tab(ui, t),
             1 => self.test_tab(ui, t),
-            2 => self.plugins_tab(ui, t),
             home::HOME => self.home_tab(ui, t),
             _ => self.settings_tab(ui, t),
         }
-        if self.confirm_test {
-            self.confirm_dialog(ui, t);
-        }
         self.enter_fade(ui, t);
+        self.title_bar(ui, t);
         // siyah arka plana tiklama secimi birakir; panel ve kasa ici birakmaz
         if let Some(p) = self.bg_press.take() {
-            if self.tab == 0 && !self.confirm_test && !self.solid.iter().any(|r| r.contains(p)) {
+            if self.tab == 0 && !self.solid.iter().any(|r| r.contains(p)) {
                 (self.sel, self.multi) = (None, 0);
                 ui.ctx().request_repaint();
             }
@@ -112,10 +109,9 @@ impl App {
 
     fn set_tab(&mut self, tab: usize) {
         if tab == 1 && self.tab != 1 {
-            self.confirm_test = true;
-        } else {
-            self.tab = tab;
+            self.seen = [false; 17];
         }
+        self.tab = tab;
     }
 
     pub(crate) fn set_theme(&mut self, light: bool) {
@@ -124,47 +120,29 @@ impl App {
     }
 
     fn header(&mut self, ui: &mut Ui, t: Theme) {
-        if button(ui, "home", rect(20.0, 14.0, 60.0, 36.0), 18.0, t.seg, "Hub", reg(14.0), t.text) {
-            self.go_home();
-        }
-        let name = text(ui, pos2(92.0, 32.0), Align2::LEFT_CENTER, "Nexapad", bold(17.0), t.text);
-        let (state, color) = match (self.connected, self.vsys) {
-            (true, Some(mv)) => (format!("Bağlı, {:.2} V", mv as f32 / 1000.0), t.mute),
-            (true, None) => ("Bağlı".into(), t.mute),
-            _ => ("Cihaz aranıyor…".into(), RED),
-        };
         let old = self.connected && self.old_firmware;
-        text(ui, pos2(name.right() + 12.0, 32.0), Align2::LEFT_CENTER, state, reg(14.0), color);
         if old {
-            text(ui, pos2(92.0, 52.0), Align2::LEFT_CENTER, "Pad firmware'i eski: 1.3.0 UF2 yükle", reg(12.0), RED);
+            text(ui, pos2(28.0, 32.0), Align2::LEFT_CENTER, "Pad firmware'i eski: 1.3.0 UF2 yükle", reg(12.0), RED);
         }
-        self.solid.push(rect(W / 2.0 - 210.0, 14.0, 420.0, 39.0));
-        if let Some(i) = segmented(ui, "tabs", W / 2.0, 14.0, &["Tuşlar", "Tuş testi", "Pluginler", "Ayarlar"], self.tab, (18.0, 7.0), (3.0, 2.0), (11.0, 8.0), t) {
-            self.set_tab(i);
-        }
-        let light = self.settings.light_theme;
-        let (clicked, w) = pill(ui, "theme", W - 28.0, 14.0, if light { "Açık tema" } else { "Koyu tema" }, t.seg, t.text, 16.0, 36.0);
-        if clicked {
-            self.set_theme(!light);
-        }
-        let rgb = self.light.is_some_and(|l| l.effect != 0 && l.brightness != 0);
-        let (clicked, w2) = pill(ui, "rgb", W - 36.0 - w, 14.0, if rgb { "Işık: Açık" } else { "Işık: Kapalı" }, t.seg, t.text, 16.0, 36.0);
-        if clicked {
-            if let Some(mut l) = self.light {
-                if rgb {
-                    l.effect = 0;
-                } else {
-                    l.effect = self.prev_effect;
-                    l.brightness = l.brightness.max(64);
-                }
-                self.change_base(l);
+        self.solid.push(rect(W / 2.0 - 230.0, 14.0, 460.0, 39.0));
+        let sel = match self.tab {
+            0 => self.menu,
+            1 => 3,
+            _ => 4,
+        };
+        if let Some(i) = segmented(ui, "tabs", W / 2.0, 14.0, &["Keymap", "Macros", "Lighting", "Tester", "Ayarlar"], sel, (18.0, 7.0), (3.0, 2.0), (11.0, 8.0), t) {
+            match i {
+                3 => self.set_tab(1),
+                4 => self.set_tab(3),
+                _ => (self.tab, self.menu) = (0, i),
             }
         }
-        let due = matches!(self.updater.state(), update::State::Checked(ref l) if l.app.is_some() || update::firmware_due(l).is_some());
-        if due && !old && pill(ui, "hupd", W - 44.0 - w - w2, 14.0, "Güncelle", t.text, t.panel, 16.0, 36.0).0 {
-            self.tab = 3;
-            self.start_update(&ui.ctx().clone());
-        }
+        // baglanti durumu: tema simgesinin altinda, kucuk nokta + yazi
+        let (state, dot) = if self.connected { ("Bağlı", GREEN) } else { ("Aranıyor…", RED) };
+        let edge = W + (ui.ctx().screen_rect().width() - W).max(0.0) / 2.0;
+        let x = edge - 28.0 - width(ui, state, reg(12.0));
+        ui.painter().circle_filled(pos2(x - 9.0, 18.0), 3.5, dot);
+        text(ui, pos2(x, 18.0), Align2::LEFT_CENTER, state, reg(12.0), t.mute);
     }
 
     // ================= Tuslar sekmesi =================
@@ -173,7 +151,7 @@ impl App {
         let side = 1.0 - q;
         let side_on = !(self.menu == 1 || self.menu == 2);
         // pad kutusu: 28+100 sol bosluk, uc kolon "space-between"
-        let pad_min = pos2((128.0 + 240.0 + (W - 28.0 - 240.0)) / 2.0 - 300.0 + 570.0 * q, 64.0 - 11.0);
+        let pad_min = pos2(W / 2.0 - 300.0 + 580.0 * q, 64.0 - 11.0);
         if side > 0.01 {
             let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), side);
             if !side_on {
@@ -188,36 +166,21 @@ impl App {
         let show_light = self.tw_light.get(ui, if self.menu == 2 { 1.0 } else { 0.0 });
         let show_macro = self.tw_macro.get(ui, if self.menu == 1 { 1.0 } else { 0.0 });
         if show_light > 0.01 {
-            let x = 128.0 - 140.0 * (1.0 - show_light);
-            let mut l = layer(ui, rect(100.0, 64.0, W - 100.0, H - 64.0), show_light);
+            let x = 28.0 - 140.0 * (1.0 - show_light);
+            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), show_light);
             self.light_panel(&mut l, t, x);
-            let x = 1268.0 + 140.0 * (1.0 - show_light);
-            let mut l = layer(ui, rect(100.0, 64.0, W - 100.0, H - 64.0), show_light);
+            let x = 1168.0 + 140.0 * (1.0 - show_light);
+            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), show_light);
             self.slider_card(&mut l, t, x);
         }
         if show_macro > 0.01 {
-            let x = 128.0 - 140.0 * (1.0 - show_macro);
-            let mut l = layer(ui, rect(100.0, 64.0, W - 100.0, H - 64.0), show_macro);
+            let x = 28.0 - 140.0 * (1.0 - show_macro);
+            let mut l = layer(ui, rect(0.0, 64.0, W, H - 64.0), show_macro);
             self.macro_panel(&mut l, t, x);
         }
         if self.menu != 2 {
             self.preset_del = None;
             self.slider_shown = [f32::NAN; 2];
-        }
-        self.menu_bar(ui, t);
-    }
-
-    fn menu_bar(&mut self, ui: &mut Ui, t: Theme) {
-        ui.painter().vline(99.5, 64.0..=H, Stroke::new(1.0_f32, t.seg));
-        for (i, name) in ["Keymap", "Macros", "Lighting", "Save + Load"].iter().enumerate() {
-            let p = hit(ui, ("menu", i), rect(10.0, 76.0 + i as f32 * 84.0, 80.0, 76.0));
-            ui.painter().rect_filled(p.rect, 14.0, brighten(if self.menu == i { t.on } else { CLEAR }, p.glow));
-            let c = p.rect.center();
-            icon(ui, i, c - vec2(12.0, 22.0), p.scale, t.text);
-            text(ui, c + vec2(0.0, 18.0), Align2::CENTER_CENTER, name, reg(12.0 * p.scale), t.text);
-            if p.resp.clicked() {
-                self.menu = i;
-            }
         }
     }
 
@@ -225,11 +188,11 @@ impl App {
         // katmanlar (240 genis, dikey ortali)
         let h = 10.0 + 31.0 + 4.0 * 43.0 + 6.0;
         let top = 64.0 + (568.0 - h) / 2.0;
-        ui.painter().rect_filled(rect(128.0, top, 240.0, h), 18.0, t.panel);
+        ui.painter().rect_filled(rect(28.0, top, 240.0, h), 18.0, t.panel);
         if ui.is_enabled() {
-            self.solid.push(rect(128.0, top, 240.0, h));
+            self.solid.push(rect(28.0, top, 240.0, h));
         }
-        text(ui, pos2(150.0, top + 26.0), Align2::LEFT_CENTER, "Katmanlar", reg(14.0), t.mute);
+        text(ui, pos2(50.0, top + 26.0), Align2::LEFT_CENTER, "Katmanlar", reg(14.0), t.mute);
         for l in 0..LAYERS {
             let kind = if l == 0 {
                 "Ana"
@@ -237,7 +200,7 @@ impl App {
                 let keys = &self.keymap[l * 20..(l + 1) * 20];
                 if keys.iter().all(|&k| k <= 1) { "Boş" } else if keys.iter().any(|k| (0x7700..0x7780).contains(k)) { "Makro" } else { "Katman" }
             };
-            if row(ui, ("layer", l), rect(138.0, top + 45.0 + l as f32 * 43.0, 220.0, 39.0), 10.0, self.layer == l, &format!("{l}  {kind}"), 12.0, t) {
+            if row(ui, ("layer", l), rect(38.0, top + 45.0 + l as f32 * 43.0, 220.0, 39.0), 10.0, self.layer == l, &format!("{l}  {kind}"), 12.0, t) {
                 self.layer = l;
             }
         }
@@ -256,9 +219,14 @@ impl App {
             None => "—".to_string(),
         };
         let size = (40.0 * (196.0 / width(ui, &name, bold(40.0))).min(1.0)).max(16.0);
-        text(ui, pos2(x, y + 26.0), Align2::LEFT_CENTER, &name, bold(size), t.text);
+        let inherited = self.sel.filter(|&i| self.inherited(self.layer, i)).is_some();
+        text(ui, pos2(x, y + 26.0), Align2::LEFT_CENTER, &name, bold(size), if inherited { t.mute.gamma_multiply(0.55) } else { t.text });
+        if inherited {
+            text(ui, pos2(x, y + 56.0), Align2::LEFT_CENTER, "Alt katmandan · salt okunur", reg(13.0), t.mute);
+        }
         y += 67.0;
-        let sub = self.sel.map_or_else(String::new, |i| self.legend_at(self.layer, i).1.to_string());
+        let from = if inherited { 0 } else { self.layer };
+        let sub = self.sel.map_or_else(String::new, |i| self.legend_at(from, i).1.to_string());
         let hold = sub.strip_prefix("tut: ").unwrap_or("yok");
         text(ui, pos2(x, y + 12.0), Align2::LEFT_CENTER, format!("Basılı tutunca: {hold}"), reg(14.0), t.text);
         y += 39.0;
@@ -271,13 +239,10 @@ impl App {
     }
 
     fn bottom_panel(&mut self, ui: &mut Ui, t: Theme) {
-        let panel = Rect::from_min_max(pos2(128.0, 632.0), pos2(W - 28.0, H - 16.0));
+        let panel = Rect::from_min_max(pos2(28.0, 632.0), pos2(W - 28.0, H - 16.0));
         ui.painter().rect_filled(panel, 22.0, t.panel);
         if ui.is_enabled() {
             self.solid.push(panel);
-        }
-        if self.menu == 3 {
-            return self.save_panel(ui, t, panel);
         }
         ui.painter().vline(panel.left() + 200.5, panel.y_range(), Stroke::new(1.0_f32, t.seg));
         let top = panel.center().y - (8.0 * 37.0 + 7.0 * 2.0) / 2.0;
@@ -1183,60 +1148,45 @@ impl App {
         };
         let (status, color) = match &self.lock {
             _ if !warn.is_empty() => (warn.to_string(), RED),
+            _ if !self.test_lock => ("Keymap açık: bastığın tuşlar bilgisayara gider.".to_string(), t.mute),
             Some(Ok(())) => ("Keymap kilitli: pad bilgisayara tuş göndermiyor.".to_string(), GREEN),
             Some(Err(e)) => (format!("Keymap kilitlenemedi: {e}"), RED),
-            None => ("Keymap kilitleniyor…".to_string(), t.mute),
+            None if self.test_lock => ("Keymap kilitleniyor…".to_string(), t.mute),
+            None => ("Keymap açık: bastığın tuşlar bilgisayara gider.".to_string(), t.mute),
         };
         text(ui, pos2(c, 180.0), Align2::CENTER_CENTER, status, reg(14.0), color);
         self.pad(ui, pos2(c - 300.0, 196.0), true);
         let pressed: Vec<String> = (0..17).filter(|&i| self.pressed(i)).map(|i| self.key_name(self.layer, i)).collect();
         let pressed = if pressed.is_empty() { "-".to_string() } else { pressed.join(", ") };
         text(ui, pos2(c, 808.0), Align2::CENTER_CENTER, format!("Basılı: {pressed}"), reg(14.0), t.mute);
-        if button(ui, "reset", rect(c - 45.0, 836.0, 90.0, 41.0), 20.0, t.seg, "Sıfırla", reg(14.0), t.text) {
-            self.seen = [false; 17];
+        let can = self.connected && !self.old_firmware;
+        let (label, fill, color) = if self.test_lock { ("Kilidi aç", t.text, t.panel) } else { ("Keymap'i kilitle", t.seg, t.text) };
+        let fade = if can { 1.0 } else { 0.4 };
+        if button(ui, "lock", rect(c - 175.0, 836.0, 200.0, 41.0), 20.0, fill.gamma_multiply(fade), label, reg(14.0), color) && can {
+            self.test_lock = !self.test_lock;
+            // test_sent silinmez: kilit acilirken TestMode(false) bunun uzerinden gonderilir
+            self.lock = None;
         }
-    }
-
-    fn confirm_dialog(&mut self, ui: &mut Ui, t: Theme) {
-        let all = rect(0.0, 0.0, W, H);
-        ui.interact(all, egui::Id::new("veil"), Sense::click_and_drag());
-        ui.painter().rect_filled(all, 0.0, Color32::from_black_alpha(153));
-        let card = Rect::from_center_size(all.center(), vec2(520.0, 230.0));
-        ui.painter().rect_filled(card, 26.0, t.panel);
-        text(ui, card.min + vec2(30.0, 44.0), Align2::LEFT_CENTER, "Tuş testi", bold(24.0), t.text);
-        let g = ui.painter().layout(
-            "Test sırasında pad bilgisayara hiçbir tuş göndermez. Tuş atamaları, makrolar ve pluginler çalışmaz. Devam edilsin mi?".into(),
-            reg(14.0),
-            t.mute,
-            460.0,
-        );
-        ui.painter().galley(card.min + vec2(30.0, 76.0), g, t.mute);
-        if button(ui, "no", Rect::from_min_size(card.max - vec2(286.0, 72.0), vec2(96.0, 42.0)), 21.0, t.seg, "Vazgeç", reg(14.0), t.text) {
-            self.confirm_test = false;
-        }
-        if button(ui, "yes", Rect::from_min_size(card.max - vec2(180.0, 72.0), vec2(150.0, 42.0)), 21.0, t.text, "Onayla ve gir", bold(14.0), t.panel) {
-            self.confirm_test = false;
+        if button(ui, "reset", rect(c + 35.0, 836.0, 140.0, 41.0), 20.0, t.seg, "Sıfırla", reg(14.0), t.text) {
             self.seen = [false; 17];
-            self.tab = 1;
         }
     }
 
     // ================= Pluginler =================
-    fn plugins_tab(&mut self, ui: &mut Ui, t: Theme) {
-        let (x, w) = ((W - 720.0) / 2.0, 720.0);
-        text(ui, pos2(x, 124.0), Align2::LEFT_CENTER, "Pluginler", bold(24.0), t.text);
-        let (folder, fw) = pill(ui, "folder", x + w, 104.0, "Klasörü aç", t.seg, t.text, 20.0, 41.0);
-        let (reload, _) = pill(ui, "reload", x + w - fw - 10.0, 104.0, "Yeniden yükle", t.seg, t.text, 20.0, 41.0);
+    fn plugins_section(&mut self, ui: &mut Ui, t: Theme, w: f32) {
+        let (head, _) = ui.allocate_exact_size(vec2(w, 41.0), Sense::hover());
+        text(ui, head.left_center(), Align2::LEFT_CENTER, "Pluginler", bold(18.0), t.text);
+        let (folder, fw) = pill(ui, "folder", head.right(), head.top(), "Klasörü aç", t.seg, t.text, 20.0, 41.0);
+        let (reload, _) = pill(ui, "reload", head.right() - fw - 10.0, head.top(), "Yeniden yükle", t.seg, t.text, 20.0, 41.0);
         if folder {
             self.plugins.open_dir();
         }
         if reload {
             self.reload_plugins();
         }
-        text(ui, pos2(x, 164.0), Align2::LEFT_CENTER, format!("Klasör: {}", self.plugins.dir.display()), reg(13.0), t.mute);
+        ui.label(egui::RichText::new(format!("Klasör: {}", self.plugins.dir.display())).size(13.0).color(t.mute));
         let mut toggle = None;
-        scroll(ui, Rect::from_min_max(pos2(x, 182.0), pos2(x + w + 14.0, H - 16.0)), "plugins", |ui| {
-            ui.spacing_mut().item_spacing.y = 14.0;
+        ui.scope(|ui| {
             let fw = crate::device::FIRMWARE.load(std::sync::atomic::Ordering::SeqCst);
             if fw > 0 && fw < crate::device::USER_KEY_FW {
                 ui.colored_label(RED, "Plugin tuşları için pad'e 1.6.0 UF2 yükle.");
@@ -1318,7 +1268,7 @@ impl App {
                     ui.add_space(8.0);
                 });
             }
-            ui.label(egui::RichText::new("Plugin tuşlarını Tuşlar sekmesindeki User kategorisinden ata.").color(t.mute));
+            ui.label(egui::RichText::new("Plugin tuşlarını Keymap sekmesindeki User kategorisinden ata.").color(t.mute));
         });
         if let Some((name, on)) = toggle {
             self.toggle_plugin(name, on);
@@ -1362,9 +1312,22 @@ impl App {
                     self.set_option(i, !on);
                 }
             }
+            let r = line(ui, 55.0);
+            ui.painter().rect_filled(r, 14.0, t.panel);
+            text(ui, pos2(r.left() + 20.0, r.center().y), Align2::LEFT_CENTER, "Pad voltajı", bold(16.0), t.text);
+            let volt = match self.vsys {
+                Some(mv) if self.connected => format!("{:.2} V", mv as f32 / 1000.0),
+                _ => "—".into(),
+            };
+            text(ui, pos2(r.right() - 20.0, r.center().y), Align2::RIGHT_CENTER, volt, reg(16.0), t.mute);
             let r = line(ui, 32.0);
             text(ui, r.left_bottom() - vec2(0.0, 10.0), Align2::LEFT_CENTER, "Sürüm", bold(18.0), t.text);
             self.version_rows(ui, t, w);
+            let r = line(ui, 200.0);
+            ui.painter().rect_filled(r, 14.0, t.panel);
+            self.save_panel(ui, t, r);
+            self.plugins_section(ui, t, w);
+            ui.add_space(26.0);
         });
     }
 
@@ -1511,21 +1474,4 @@ fn swatch(ui: &Ui, mode: usize, r: Rect) {
     ui.painter().circle_filled(pos2(r.left() + 3.0, r.center().y), r.height() / 2.0, hex(stops[0].1));
     ui.painter().circle_filled(pos2(r.right() - 3.0, r.center().y), r.height() / 2.0, hex(stops[stops.len() - 1].1));
     ui.painter().add(Shape::mesh(mesh));
-}
-
-/// v17 menu ikonlari (24x24 SVG yollari)
-fn icon(ui: &Ui, i: usize, o: egui::Pos2, scale: f32, color: Color32) {
-    let lines: &[&[(f32, f32)]] = match i {
-        0 => &[&[(3., 6.), (21., 6.), (21., 18.), (3., 18.), (3., 6.)], &[(7., 10.), (7.3, 10.)], &[(11., 10.), (11.3, 10.)], &[(15., 10.), (15.3, 10.)], &[(8., 14.), (16., 14.)]],
-        1 => &[&[(9., 7.), (4., 12.), (9., 17.)], &[(15., 7.), (20., 12.), (15., 17.)]],
-        2 => &[&[(12., 3.), (12., 5.)], &[(12., 19.), (12., 21.)], &[(3., 12.), (5., 12.)], &[(19., 12.), (21., 12.)], &[(6., 6.), (7.5, 7.5)], &[(16.5, 16.5), (18., 18.)], &[(18., 6.), (16.5, 7.5)], &[(7.5, 16.5), (6., 18.)]],
-        _ => &[&[(12., 4.), (12., 15.)], &[(7., 10.), (12., 15.), (17., 10.)], &[(5., 20.), (19., 20.)]],
-    };
-    let at = |(x, y): (f32, f32)| o + vec2(12.0, 12.0) + vec2(x - 12.0, y - 12.0) * scale;
-    for l in lines {
-        ui.painter().add(Shape::line(l.iter().map(|&p| at(p)).collect(), Stroke::new(1.7 * scale, color)));
-    }
-    if i == 2 {
-        ui.painter().circle_stroke(at((12., 12.)), 4.0 * scale, Stroke::new(1.7 * scale, color));
-    }
 }

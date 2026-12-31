@@ -47,6 +47,7 @@ const POS: [(f32, f32, f32, f32); 17] = [
 
 struct Proj {
     origin: Pos2,
+    zoom: f32,
 }
 
 impl Proj {
@@ -55,7 +56,7 @@ impl Proj {
         let k = 1500.0 / (1500.0 - (y * sa + z * ca));
         // v17: 600x590 kutu, scale(.95) merkezden
         let p = vec2(300.0 + x * k, 290.0 + (y * ca - z * sa) * k);
-        self.origin + vec2(300.0, 295.0) + (p - vec2(300.0, 295.0)) * 0.95
+        self.origin + (vec2(300.0, 295.0) + (p - vec2(300.0, 295.0)) * 0.95) * self.zoom
     }
     fn path(&self, ring: &[(f32, f32)], z: f32) -> Vec<Pos2> {
         ring.iter().map(|&(x, y)| self.point(x, y, z)).collect()
@@ -143,9 +144,10 @@ impl App {
     /// min: v17'deki 600x590 kutunun sol ust kosesi. test: tus testi sayfasindaki kopya
     pub fn pad(&mut self, ui: &mut Ui, min: Pos2, test: bool) {
         let dark = !self.settings.light_theme;
-        let pr = Proj { origin: min };
+        let zoom = self.pad_zoom;
+        let pr = Proj { origin: min, zoom };
         let p = ui.painter().clone();
-        soft(ui, &pr.path(&ring(-196., -226., 392., 500., 30.), -40.), Color32::BLACK, 0.45, 30.0, false);
+        soft(ui, &pr.path(&ring(-196., -226., 392., 500., 30.), -40.), Color32::BLACK, 0.45, 30.0 * zoom, false);
         let outer = ring(-202., -248., 404., 496., 24.);
         solid(ui, &pr, &outer, -30., &outer, 0., if dark { [44., 46., 52.] } else { [128., 132., 141.] });
         let top = pr.path(&outer, 0.);
@@ -174,7 +176,7 @@ impl App {
             let (x, y, w, h) = geo(i);
             if let Some((c, level)) = self.led(i) {
                 let a = if self.anims[i].is_some() { 1.0 } else if dark { 0.95 } else { 0.55 };
-                soft(ui, &pr.path(&ring(x - 1., y + 3., w + 10., h + 8., 18.), 0.), c, a * 0.75 * level, 13.0, dark);
+                soft(ui, &pr.path(&ring(x - 1., y + 3., w + 10., h + 8., 18.), 0.), c, a * 0.75 * level, 13.0 * zoom, dark);
             }
         }
         for i in 0..17 {
@@ -186,7 +188,7 @@ impl App {
             let lo = ring(x + 1., y + 1., w - 2., h - 2., 9.);
             let hi = ring(x + 9. + dn, y + 5. + dn * 4., w - 18. - dn * 2., h - 17., 9.);
             let z = 24.0 - dn * 14.0;
-            soft(ui, &pr.path(&ring(x + 5., y + 9., w - 6., h - 6., 12.), 1.), Color32::BLACK, 0.5, 9.0, false);
+            soft(ui, &pr.path(&ring(x + 5., y + 9., w - 6., h - 6., 12.), 1.), Color32::BLACK, 0.5, 9.0 * zoom, false);
             let unlit: [f32; 3] = if dark { [104., 106., 114.] } else { [196., 199., 205.] };
             let lit = mix(c, [255.; 3], 0.96);
             let side: [f32; 3] = std::array::from_fn(|k| unlit[k] + (lit[k] - unlit[k]) * level);
@@ -220,10 +222,10 @@ impl App {
             let name = self.key_name(self.layer, i);
             let (fs, lines) = wrap(&name, w);
             let base = pr.point(x + 19. + dn, y + 27. + dn * 4., z);
-            let color = if test && self.seen[i] { hex(0xffc15e) } else { Color32::WHITE };
+            let color = if test && self.seen[i] { hex(0xffc15e) } else if !test && self.inherited(self.layer, i) { Color32::from_white_alpha(48) } else { Color32::WHITE };
             for (n, l) in lines.iter().enumerate() {
                 // SVG y'si taban cizgisidir
-                text(ui, base + vec2(0.0, n as f32 * (fs + 1.0) * 0.95 + fs * 0.22), Align2::LEFT_BOTTOM, l.trim(), bold(fs * 0.95), color);
+                text(ui, base + vec2(0.0, n as f32 * (fs + 1.0) * 0.95 + fs * 0.22) * zoom, Align2::LEFT_BOTTOM, l.trim(), bold(fs * 0.95 * zoom), color);
             }
         }
         // dokunma alanlari (giris ekraninda pad yalnizca resimdir, tiklama karta gider)

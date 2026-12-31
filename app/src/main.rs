@@ -2,6 +2,7 @@
 mod convert;
 mod device;
 mod home;
+mod titlebar;
 mod keycodes;
 mod layout;
 mod pad;
@@ -42,7 +43,8 @@ struct App {
     connected: bool,
     vsys: Option<u16>,
     old_firmware: bool,
-    confirm_test: bool,
+    /// tus testinde keymap kilidi (kullanici acar)
+    test_lock: bool,
     test_sent: Option<Instant>,
     lock: Option<Result<(), String>>,
     macro_raw: bool,
@@ -92,6 +94,8 @@ struct App {
     logo_tex: Vec<egui::TextureHandle>,
     hide_first: bool,
     tab: usize,
+    /// pad() cizim olcegi (giris ekraninda kucuk)
+    pad_zoom: f32,
     /// guncelleme penceresi acik mi
     update_open: bool,
     /// giris ekranindan cihaza girildigi an (kisa acilis gecisi)
@@ -158,7 +162,7 @@ impl App {
             connected: false,
             vsys: None,
             old_firmware: false,
-            confirm_test: false,
+            test_lock: false,
             test_sent: None,
             lock: None,
             macro_raw: false,
@@ -201,6 +205,7 @@ impl App {
             hide_first,
             tab: home::HOME,
             update_open: false,
+            pad_zoom: 1.0,
             entered: None,
             menu: 0,
             sel: Some(0),
@@ -406,9 +411,17 @@ impl App {
             0 => String::new(),
             // cihazdan okunmadan once v17 adlari
             _ if !self.connected => ["Stop", "Play", "Prev", "Next", "F19", "F20", "F21", "Num +", "F16", "F17", "F18", "F13", "F14", "F15", "Num Ent", "IŞIK", "PrtSc"][i].into(),
-            1 => "▽".into(),
+            // transparan: alt (ana) katmandaki tus gosterilir
+            1 if layer > 0 => self.key_name(0, i),
+            1 => "Trns".into(),
             _ => self.legend_at(layer, i).0,
         }
+    }
+
+    /// Transparan tus: degeri alt katmandan gelir, soluk ve salt okunur gosterilir
+    fn inherited(&self, layer: usize, i: usize) -> bool {
+        let k = &layout::KEYS[i];
+        layer > 0 && self.keymap[idx(layer, k.row, k.col)] == 1
     }
 
     /// Lighting sayfasinda "Seçili tuş" modu acik mi
@@ -631,7 +644,6 @@ impl eframe::App for App {
                 self.lock = None;
                 let _ = self.cmd.send(Cmd::TestMode(false));
             }
-            self.confirm_test = false;
             if self.preview_sent != 0 {
                 self.preview_sent = 0;
                 let _ = self.cmd.send(Cmd::Preview(0));
@@ -696,7 +708,10 @@ impl eframe::App for App {
         ctx.request_repaint_after(Duration::from_millis(if animated { 30 } else if self.connected { 40 } else { 200 }));
 
         // test modu: menude kaldikca yenilenir, uygulama kapanirsa firmware 1,5 sn sonra cikar
-        if self.tab == 1 && self.connected {
+        if self.tab != 1 {
+            self.test_lock = false;
+        }
+        if self.tab == 1 && self.test_lock && self.connected {
             if self.test_sent.map_or(true, |t| t.elapsed() > Duration::from_millis(300)) {
                 self.test_sent = Some(Instant::now());
                 let _ = self.cmd.send(Cmd::TestMode(true));
@@ -710,7 +725,7 @@ impl eframe::App for App {
         let zoom = ctx.zoom_factor();
         let native = ctx.screen_rect().size() * zoom;
         let ppp = ctx.native_pixels_per_point().unwrap_or(1.0);
-        let fit = (native.x / paint::W).min(native.y / paint::H).max(0.2 / ppp);
+        let fit = (native.x / paint::W).min(native.y / (paint::H + titlebar::BAR)).max(0.2 / ppp);
         if (fit - zoom).abs() > 0.001 {
             ctx.set_zoom_factor(fit);
             ctx.request_repaint();
@@ -721,7 +736,8 @@ impl eframe::App for App {
         visuals.selection.bg_fill = t.on;
         ctx.set_visuals(visuals);
         egui::CentralPanel::default().frame(egui::Frame::none().fill(t.bg)).show(ctx, |ui| {
-            let offset = ((ui.max_rect().size() - vec2(paint::W, paint::H)) / 2.0).max(vec2(0.0, 0.0));
+            titlebar::resize_edges(ui.ctx());
+            let offset = titlebar::canvas_offset(ui.ctx().screen_rect().size());
             // tasarim koordinatlari (0,0)'dan baslasin diye katman kaydirilir
             let id = ui.layer_id();
             ui.ctx().set_transform_layer(id, egui::emath::TSTransform::from_translation(offset));
@@ -788,13 +804,25 @@ fn main() -> eframe::Result<()> {
             return Ok(());
         }
     };
-    let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_icon(logo_icon(settings::Settings::load().app_icon))
-            .with_inner_size([1440.0, 810.0])
-            .with_min_inner_size([960.0, 560.0])
-            .with_title("Nexapad RMK"),
-        ..Default::default()
+    let listener = std::sync::Arc::new(std::sync::Mutex::new(listener));
+    let run = |samples: u16| {
+        let opts = eframe::NativeOptions {
+            // kenar yumusatma: 3D pad'in egik kenarlari tirtikli gorunmesin
+            multisampling: samples,
+            viewport: egui::ViewportBuilder::default()
+                .with_icon(logo_icon(settings::Settings::load().app_icon))
+                .with_inner_size([1440.0, 810.0])
+                .with_min_inner_size([960.0, 560.0])
+                .with_decorations(false)
+                .with_title("Nexapad RMK"),
+            ..Default::default()
+        };
+        let listener = listener.clone();
+        eframe::run_native("Nexapad RMK", opts, Box::new(move |cc| {
+            let listener = listener.lock().unwrap().take();
+            Ok(Box::new(App::new(cc, start_hidden, listener)))
+        }))
     };
-    eframe::run_native("Nexapad RMK", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, start_hidden, listener)))))
+    // ekran karti 4x desteklemiyorsa yumusatmasiz ac
+    run(4).or_else(|_| run(0))
 }

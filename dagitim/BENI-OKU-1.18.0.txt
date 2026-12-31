@@ -1,10 +1,10 @@
-﻿NEXAPAD RMK 1.17.0 - OKU BENI
+﻿NEXAPAD RMK 1.18.0 - OKU BENI
 
 KURULUM
 1. Zip'i tamamen bir klasore cikar.
 2. FIRMWARE: BOOTSEL basiliyken USB'ye tak, nexapad-rmk-firmware-1.6.0.uf2 dosyasini
    RPI-RP2 surucusune kopyala. (.bat bunu YAPMAZ, elle kopyalaman gerekir.)
-3. UYGULAMA: KURULUM-OLUSTUR.bat -> Cikti\NexapadRMK-Kurulum-1.17.0.exe
+3. UYGULAMA: KURULUM-OLUSTUR.bat -> Cikti\NexapadRMK-Kurulum-1.18.0.exe
 Uygulamada "PAD FIRMWARE'I ESKI" yaziyorsa 2. adimi yapmamissindir.
 
 GUNCELLEME
@@ -59,4 +59,14 @@ Belgeler\Nexapad RMK\plugins  (her plugin kendi klasorunde, icinde plugin.toml)
 GİRİŞ EKRANI
 - Yeni giriş ekranı: ortada cihaz kartı ve bağlantı durumu; üstüne gelince cihaz hafifçe kalkıyor, tıklayınca uygulama açılıyor.
 - Giriş ekranında tema ve Ayarlar düğmeleri; güncelleme varsa sürüm notlarını gösteren "Yeni sürüm" penceresi.
-- Diğer ekranlardaki Hub düğmesi giriş ekranını açar.
+-
+- Tepsi ikonuna tek tık uygulamayı açar.
+- Transparan (Trns) tuşta alt katmandaki tuş soluk ve salt okunur görünür.
+- Pad voltajı Ayarlar'a taşındı; bağlantı durumu noktasıyla tema düğmesinin altında.
+- 3D pad için 4x kenar yumuşatma (desteklemeyen ekran kartında kapalı açılır).
+- Üst menü: Keymap, Macros, Lighting, Tester, Ayarlar; soldaki menü kaldırıldı.
+- Save + Load ve Pluginler Ayarlar'a taşındı.
+- Alt katmandan gelen (Trns) tuş yazıları daha koyu.
+- Özel başlık çubuğu: NEXASTUDIO giriş ekranını açar; yeni sürüm, tema, ışık, ayarlar ve pencere düğmeleri çubukta.
+- Tuş testine onaysız girilir; keymap kilidi ayrı düğmeyle açılır.
+- Tuş testinde keymap kilidi artık düğmeyle açılabiliyor.

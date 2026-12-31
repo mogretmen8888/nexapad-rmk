@@ -9,7 +9,7 @@ use std::sync::{
 use std::time::Duration;
 use tray_icon::{
     menu::{Menu, MenuEvent, MenuItem},
-    Icon, MouseButton, TrayIcon, TrayIconBuilder, TrayIconEvent,
+    Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
 };
 
 #[cfg(windows)]
@@ -160,7 +160,7 @@ impl WinCtl {
 }
 
 /// Tepsi ikonunu olusturur (ana is parcacigindan cagir).
-/// Sol tik: hicbir sey. Cift tik: pencere aciksa tepsiye gonderir, gizliyse acar.
+/// Sol tik: pencereyi acar / one getirir.
 /// Sag tik: tek maddelik menu ("Cikis") -> uygulamayi tamamen kapatir.
 pub fn start(win: WinCtl, quitting: Arc<AtomicBool>) -> Option<TrayIcon> {
     let menu = Menu::new();
@@ -170,7 +170,7 @@ pub fn start(win: WinCtl, quitting: Arc<AtomicBool>) -> Option<TrayIcon> {
     let icon = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
-        .with_tooltip("Nexapad RMK (çift tık: aç / gizle · sağ tık: çıkış)")
+        .with_tooltip("Nexapad RMK (tık: aç · sağ tık: çıkış)")
         .with_icon(make_icon(0))
         .build()
         .ok()?;
@@ -181,8 +181,8 @@ pub fn start(win: WinCtl, quitting: Arc<AtomicBool>) -> Option<TrayIcon> {
             }
         }
         while let Ok(ev) = TrayIconEvent::receiver().try_recv() {
-            if let TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } = ev {
-                win.toggle();
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
+                win.show();
             }
         }
         std::thread::sleep(Duration::from_millis(60));
