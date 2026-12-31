@@ -19,8 +19,8 @@ fn main() {
         let r = std::panic::catch_unwind(|| {
             let mut res = winres::WindowsResource::new();
             res.set_icon("assets/nexapad.ico");
-            res.set("ProductName", "Nexapad RMK");
-            res.set("FileDescription", "Nexapad RMK");
+            res.set("ProductName", "NexaStudio");
+            res.set("FileDescription", "NexaStudio");
             res.compile()
         });
         match r {

@@ -25,13 +25,21 @@ impl App {
     }
 
     pub(crate) fn home_tab(&mut self, ui: &mut Ui, t: Theme) {
-        self.device_card(ui, t);
+        let list = self.devices.clone();
+        if list.is_empty() {
+            text(ui, pos2(960.0, 500.0), Align2::CENTER_CENTER, "Bağlı cihaz yok. USB ile bir NexaPad takın.", bold(26.0), t.mute);
+        }
+        let n = list.len().min(3) as f32;
+        for (i, d) in list.iter().take(3).enumerate() {
+            let x = 960.0 - (n * 480.0 + (n - 1.0) * 40.0) / 2.0 + i as f32 * 520.0;
+            self.device_card(ui, t, d, x);
+        }
     }
 
-    fn device_card(&mut self, ui: &mut Ui, t: Theme) {
-        let base = rect(720.0, 190.0, 480.0, 640.0);
-        let p = hit(ui, "device", base);
-        let hover = ui.ctx().animate_bool_with_time(Id::new("device-hover"), p.resp.hovered(), 0.22);
+    fn device_card(&mut self, ui: &mut Ui, t: Theme, d: &crate::device::Dev, left: f32) {
+        let base = rect(left, 190.0, 480.0, 640.0);
+        let p = hit(ui, ("device", d.id.as_str()), base);
+        let hover = ui.ctx().animate_bool_with_time(Id::new(("device-hover", d.id.as_str())), p.resp.hovered(), 0.22);
         let k = bezier(0.3, 0.8, 0.25, 1.0, hover);
         let card = p.rect;
         let fill = if self.settings.light_theme { mix(t.panel, t.cap, k) } else { mix(t.panel, t.seg, k) };
@@ -42,16 +50,18 @@ impl App {
         let foot = card.bottom() - 150.0 * p.scale;
         ui.painter().hline(card.x_range(), foot, Stroke::new(1.0_f32, t.seg));
         let x = card.left() + 32.0 * p.scale;
-        text(ui, pos2(x, foot + 48.0 * p.scale), Align2::LEFT_CENTER, "Nexapad RMK", bold(30.0 * p.scale), t.text);
-        let (state, dot) = if self.connected { ("USB ile bağlı", GREEN) } else { ("Cihaz aranıyor…", RED) };
+        text(ui, pos2(x, foot + 48.0 * p.scale), Align2::LEFT_CENTER, crate::layout::name(d.model), bold(30.0 * p.scale), t.text);
+        let demo = d.id.starts_with("demo");
+        let active = d.model == crate::layout::model() && (self.connected || demo);
+        let (state, dot) = if demo { ("Deneme modu", GREEN) } else { ("USB ile bağlı", GREEN) };
         let y = foot + 98.0 * p.scale;
         ui.painter().circle_filled(pos2(x + 5.0, y), 5.0 * p.scale, dot);
         let mut info = state.to_string();
-        if self.connected {
+        if self.connected && active {
             info += &format!(",  katman {}", self.dev_layer);
         }
         text(ui, pos2(x + 20.0, y), Align2::LEFT_CENTER, info, reg(16.0 * p.scale), t.mute);
-        if self.connected && self.old_firmware {
+        if active && self.connected && self.old_firmware {
             text(ui, pos2(x, y + 28.0), Align2::LEFT_CENTER, "Pad firmware'i eski: 1.3.0 UF2 yükle", reg(13.0), RED);
         }
 
@@ -62,13 +72,23 @@ impl App {
         // gercek boyutunda cizilir (katman kucultme yok): yazilar ve kenarlar net kalir
         self.pad_zoom = scale;
         // pad() kutusunun merkezi: (300, 290)
-        self.pad(ui, target - vec2(300.0, 290.0) * scale, false);
+        if active {
+            self.pad(ui, target - vec2(300.0, 290.0) * scale, false);
+        } else {
+            text(ui, target, Align2::CENTER_CENTER, "Açmak için tıkla", reg(18.0), t.mute);
+        }
         self.pad_zoom = 1.0;
 
         if p.resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         if p.resp.clicked() {
+            *crate::device::SELECTED.lock().unwrap() = d.id.clone();
+            if demo {
+                crate::layout::set_model(d.model);
+                self.sel = None;
+                self.multi = 0;
+            }
             (self.tab, self.menu) = (0, 0);
             self.entered = Some(ui.input(|i| i.time));
             ui.ctx().request_repaint();
@@ -119,7 +139,7 @@ impl App {
         let logo = (self.settings.app_icon as usize).min(self.logo_tex.len() - 1);
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         l.painter().image(self.logo_tex[logo].id(), Rect::from_min_size(pop.min + vec2(20.0, 20.0), vec2(52.0, 52.0)), uv, Color32::WHITE);
-        text(&l, pop.min + vec2(86.0, 34.0), Align2::LEFT_CENTER, "Nexapad RMK", bold(16.0), t.text);
+        text(&l, pop.min + vec2(86.0, 34.0), Align2::LEFT_CENTER, "NexaStudio", bold(16.0), t.text);
         let what = if latest.app.is_some() { "Uygulama" } else { "Pad firmware'i" };
         text(&l, pop.min + vec2(86.0, 58.0), Align2::LEFT_CENTER, format!("{what} v{}", file.version), reg(14.0), t.mute);
         let bx = Rect::from_min_size(pop.min + vec2(16.0, 88.0), vec2(348.0, box_h));

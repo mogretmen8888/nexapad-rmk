@@ -1,12 +1,12 @@
 //! Ortak boyutlar ve makro metin bicimi
 use anyhow::{anyhow, bail, Result};
 
-pub const ROWS: usize = 5;
-pub const COLS: usize = 4;
+pub fn rows() -> usize { if crate::layout::model() == crate::layout::M36 { 3 } else { 5 } }
+pub fn cols() -> usize { if crate::layout::model() == crate::layout::M36 { 6 } else { 4 } }
 pub const LAYERS: usize = 4;
 
 pub fn idx(layer: usize, row: usize, col: usize) -> usize {
-    layer * ROWS * COLS + row * COLS + col
+    layer * rows() * cols() + row * cols() + col
 }
 
 // ================= Makro kodlama =================

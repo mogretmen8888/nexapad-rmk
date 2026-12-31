@@ -10,7 +10,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.18.2)</strong></a> ·
+    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.18.3)</strong></a> ·
     <a href="#özellikler">Özellikler</a> ·
     <a href="#ekran-görüntüleri">Görseller</a> ·
     <a href="#kurulum">Kurulum</a> ·
@@ -71,7 +71,13 @@
 
 ## Sürüm Notları
 
-### v1.18.2 *(Güncel)*
+### v1.18.3 *(Güncel)*
+
+- Uygulamanın adı NexaStudio oldu; NexaPad 5x4 artık NexaPad 4x5.
+- NexaPad 3x6 desteği (sağ üstte encoder). 3x6 firmware henüz yok.
+- Giriş ekranı yalnızca bağlı cihazları gösteriyor.
+
+### v1.18.2
 - "Bağlı" yazısının pencere kenarında kesilmesi düzeltildi.
 - README görselleri yenilendi ve yükleme betiği yeni görsellerle çalışacak şekilde düzeltildi.
 - Firmware değişmedi (`1.6.0`).

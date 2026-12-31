@@ -41,6 +41,8 @@ struct App {
     cmd: tokio::sync::mpsc::UnboundedSender<Cmd>,
     evt: Receiver<Evt>,
     connected: bool,
+    devices: Vec<device::Dev>,
+    enc_steps: i32,
     vsys: Option<u16>,
     old_firmware: bool,
     /// tus testinde keymap kilidi (kullanici acar)
@@ -65,8 +67,8 @@ struct App {
     /// padde etkin katman; degisince gorunen katman da ona gecer
     dev_layer: usize,
     preview_sent: u8,
-    preview: [[u8; 3]; 17],
-    heat: [u8; 17],
+    preview: [[u8; 3]; 18],
+    heat: [u8; 18],
     anim_tick: u32,
     anim_at: Instant,
     last_vsys: Instant,
@@ -110,8 +112,8 @@ struct App {
     /// bu karede cizilen panellerin alanlari
     solid: Vec<Rect>,
     matrix: Vec<bool>,
-    seen: [bool; 17],
-    anims: [Option<pad::Anim>; 17],
+    seen: [bool; 18],
+    anims: [Option<pad::Anim>; 18],
     macro_saved: Vec<String>,
     /// makro sekme seridinin kaydirma miktari
     macro_scroll: f32,
@@ -160,6 +162,8 @@ impl App {
             cmd,
             evt: erx,
             connected: false,
+            devices: device::demo(),
+            enc_steps: 0,
             vsys: None,
             old_firmware: false,
             test_lock: false,
@@ -176,12 +180,12 @@ impl App {
             layers: vec![],
             dev_layer: 0,
             preview_sent: 0,
-            preview: [[0; 3]; 17],
-            heat: [0; 17],
+            preview: [[0; 3]; 18],
+            heat: [0; 18],
             anim_tick: 0,
             anim_at: Instant::now(),
             last_vsys: Instant::now(),
-            keymap: vec![0; LAYERS * vial::ROWS * vial::COLS],
+            keymap: vec![if std::env::args().any(|a| a == "--demo") { 1 } else { 0 }; LAYERS * 20],
             layer: 0,
             input: String::new(),
             cat: Cat::Basic,
@@ -212,9 +216,9 @@ impl App {
             bg_press: None,
             multi: 0,
             solid: vec![],
-            matrix: vec![false; vial::ROWS * vial::COLS],
-            seen: [false; 17],
-            anims: [None; 17],
+            matrix: vec![false; 20],
+            seen: [false; 18],
+            anims: [None; 18],
             macro_saved: vec![],
             macro_scroll: 0.0,
             prev_effect: 4,
@@ -251,7 +255,7 @@ impl App {
             return;
         }
         let Some(sel) = self.sel else { return };
-        let k = &layout::KEYS[sel];
+        let k = &layout::keys()[sel];
         self.keymap[idx(self.layer, k.row, k.col)] = code;
         self.input = keycodes::format(code);
         let _ = self.cmd.send(Cmd::SetKey { layer: self.layer as u8, row: k.row as u8, col: k.col as u8, code });
@@ -357,6 +361,7 @@ impl App {
                     }
                     self.connected = c;
                 }
+                Evt::Devices(d) => self.devices = d,
                 Evt::Log(s) => {
                     self.log.push(s);
                     if self.log.len() > 200 {
@@ -371,14 +376,15 @@ impl App {
                 }
                 Evt::Matrix(m) => {
                     // padde basilan tus ekrandaki pad'de de coker
-                    for (i, k) in layout::KEYS.iter().enumerate() {
-                        let n = k.row * vial::COLS + k.col;
-                        if m[n] && !self.matrix[n] {
+                    for (i, k) in layout::keys().iter().enumerate() {
+                        let n = k.row * vial::cols() + k.col;
+                        let (now, was) = (m.get(n) == Some(&true), self.matrix.get(n) == Some(&true));
+                        if now && !was {
                             self.anims[i] = Some(pad::Anim::new(false));
                             if self.tab == 1 {
                                 self.seen[i] = true;
                             }
-                        } else if !m[n] && self.matrix[n] {
+                        } else if !now && was {
                             if let Some(a) = &mut self.anims[i] {
                                 a.release();
                             }
@@ -391,13 +397,13 @@ impl App {
     }
 
     fn pressed(&self, i: usize) -> bool {
-        let k = &layout::KEYS[i];
-        self.matrix[k.row * vial::COLS + k.col]
+        let k = &layout::keys()[i];
+        self.matrix.get(k.row * vial::cols() + k.col) == Some(&true)
     }
 
     /// (ana yazi, alt yazi); plugin tuslari kisa adini + plugin adini gosterir
     fn legend_at(&self, layer: usize, i: usize) -> (String, String) {
-        let k = &layout::KEYS[i];
+        let k = &layout::keys()[i];
         let code = self.keymap[idx(layer, k.row, k.col)];
         match self.actions.iter().find(|a| a.code == code) {
             Some(a) => (a.short.clone(), a.plugin.clone()),
@@ -406,11 +412,11 @@ impl App {
     }
 
     fn key_name(&self, layer: usize, i: usize) -> String {
-        let k = &layout::KEYS[i];
+        let k = &layout::keys()[i];
         match self.keymap[idx(layer, k.row, k.col)] {
             0 => String::new(),
             // cihazdan okunmadan once v17 adlari
-            _ if !self.connected => ["Stop", "Play", "Prev", "Next", "F19", "F20", "F21", "Num +", "F16", "F17", "F18", "F13", "F14", "F15", "Num Ent", "IŞIK", "PrtSc"][i].into(),
+            _ if !self.connected => ["Stop", "Play", "Prev", "Next", "F19", "F20", "F21", "Num +", "F16", "F17", "F18", "F13", "F14", "F15", "Num Ent", "IŞIK", "PrtSc", "F22"].get(i).copied().filter(|_| layout::model() == layout::M45).unwrap_or(["Stop", "Play", "Prev", "Next", "IŞIK", "Stop", "F19", "F20", "F21", "F16", "F17", "F18", "F13", "F14", "F15", "Num +", "Num Ent", "F22"][i.min(17)]).into(),
             // transparan: alt (ana) katmandaki tus gosterilir
             1 if layer > 0 => self.key_name(0, i),
             1 => "Trns".into(),
@@ -420,7 +426,7 @@ impl App {
 
     /// Transparan tus: degeri alt katmandan gelir, soluk ve salt okunur gosterilir
     fn inherited(&self, layer: usize, i: usize) -> bool {
-        let k = &layout::KEYS[i];
+        let k = &layout::keys()[i];
         layer > 0 && self.keymap[idx(layer, k.row, k.col)] == 1
     }
 
@@ -504,7 +510,7 @@ impl App {
             let mut mask = rmk_types::lighting::ALL_LEDS;
             if layer.only_assigned {
                 mask = 0;
-                for (i, k) in layout::KEYS.iter().enumerate() {
+                for (i, k) in layout::keys().iter().enumerate() {
                     // 0: bos, 1: alttaki katman
                     if self.keymap[idx(n + 1, k.row, k.col)] > 1 {
                         mask |= 1 << led_index(i);
@@ -521,6 +527,9 @@ impl App {
     /// Tusun o anki LED tonu (tam parlak) ve gorunur siddeti (0..1).
     /// Siddet 0'a yaklastikca tus kesintisiz olarak "isik kapali" gorunumune doner.
     fn led(&self, i: usize) -> Option<(Color32, f32)> {
+        if layout::model() == layout::M36 && i == layout::ENCODER {
+            return None;
+        }
         let l = self.edit_light()?;
         let layer = self.editing_layer().checked_sub(1).and_then(|n| self.layers.get(n));
         if layer.is_some_and(|x| x.enabled && x.mask >> led_index(i) & 1 == 0) {
@@ -581,21 +590,21 @@ impl App {
         self.anim_at = Instant::now();
         self.anim_tick = self.anim_tick.wrapping_add(frames.wrapping_mul(1 + l.speed as u32 * 8));
         let t = (self.anim_tick >> 8) as u8;
-        let head = (self.anim_tick >> 10) as usize % 17;
+        let head = (self.anim_tick >> 10) as usize % layout::count();
         let fade = frames.saturating_mul(4 + l.speed as u32 / 16).min(255) as u8;
-        for key in 0..17 {
+        for key in 0..layout::count() {
             {
                 let i = led_index(key);
                 let down = self.pressed(key);
                 self.heat[i] = if down { 255 } else { self.heat[i].saturating_sub(fade) };
                 self.preview[i] = match l.effect {
                     1 => l.color,
-                    2 => l.keys[i],
+                    2 => l.keys.get(i).copied().unwrap_or([0; 3]),
                     3 => scale(l.color, if t < 128 { t as u32 * 2 } else { (255 - t) as u32 * 2 }),
                     4 => wheel(t.wrapping_add(i as u8 * 15)),
                     5 => wheel(t),
                     6 => scale(l.color, self.heat[i] as u32),
-                    7 => scale(l.color, match (head + 17 - i) % 17 { 0 => 255, 1 => 120, 2 => 50, 3 => 20, _ => 0 }),
+                    7 => scale(l.color, match (head + layout::count() - i) % layout::count() { 0 => 255, 1 => 120, 2 => 50, 3 => 20, _ => 0 }),
                     _ => [0; 3],
                 };
             }
@@ -757,6 +766,14 @@ const IPC_ADDR: &str = "127.0.0.1:47932";
 
 /// Tusun (layout::KEYS sirasi) LED zincirindeki sirasi
 fn led_index(key: usize) -> usize {
+    if layout::model() == layout::M36 {
+        // encoder altinda LED yok (17 = bos yuva)
+        return match key.cmp(&layout::ENCODER) {
+            std::cmp::Ordering::Less => key,
+            std::cmp::Ordering::Equal => 17,
+            std::cmp::Ordering::Greater => key - 1,
+        };
+    }
     [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 13, 12, 11, 16, 14, 15][key]
 }
 
@@ -814,11 +831,11 @@ fn main() -> eframe::Result<()> {
                 .with_inner_size([1440.0, 810.0])
                 .with_min_inner_size([960.0, 560.0])
                 .with_decorations(false)
-                .with_title("Nexapad RMK"),
+                .with_title("NexaStudio"),
             ..Default::default()
         };
         let listener = listener.clone();
-        eframe::run_native("Nexapad RMK", opts, Box::new(move |cc| {
+        eframe::run_native("NexaStudio", opts, Box::new(move |cc| {
             let listener = listener.lock().unwrap().take();
             Ok(Box::new(App::new(cc, start_hidden, listener)))
         }))

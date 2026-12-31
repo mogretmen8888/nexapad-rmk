@@ -1,6 +1,7 @@
 //! Rynk (USB) baglantisi: ayri is parcaciginda calisir.
 use crate::convert::{from_via_keycode, to_via_keycode};
-use crate::vial::{Action, COLS, LAYERS, ROWS};
+use crate::layout;
+use crate::vial::{cols, rows, Action, LAYERS};
 use anyhow::{bail, Result};
 use rmk_types::action::{Action as RAction, KeyAction};
 use rmk_types::keyboard_macros::MacroOp;
@@ -34,6 +35,8 @@ pub enum Cmd {
 }
 
 pub enum Evt {
+    /// bagli ve taninan cihazlar
+    Devices(Vec<Dev>),
     Connected(bool),
     Log(String),
     Keymap(Vec<u16>),
@@ -49,6 +52,64 @@ pub enum Evt {
     Layers(Vec<rmk_types::lighting::LayerLighting>),
 }
 
+#[derive(Clone, PartialEq)]
+pub struct Dev {
+    pub id: String,
+    pub model: u8,
+}
+
+/// giris ekraninda tiklanan cihaz
+pub static SELECTED: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+fn is_demo() -> bool {
+    std::env::args().any(|a| a == "--demo")
+}
+
+/// --demo: cihaz olmadan iki modeli de dener
+pub fn demo() -> Vec<Dev> {
+    if !is_demo() {
+        return vec![];
+    }
+    [layout::M45, layout::M36].map(|model| Dev { id: format!("demo{model}"), model }).to_vec()
+}
+
+fn model_of(r: usize, c: usize, l: usize) -> Option<u8> {
+    match (l, r, c) {
+        (LAYERS, 5, 4) => Some(layout::M45),
+        (LAYERS, 3, 6) => Some(layout::M36),
+        _ => None,
+    }
+}
+
+type Known = std::collections::HashMap<String, u8>;
+
+/// Takili cihazlari listeler; yeni gorulenin boyutu bir kez sorulur.
+async fn scan(known: &mut Known, emit: &Emit) -> Result<()> {
+    let mut list = vec![];
+    for d in UsbDevice::discover().await? {
+        let id = format!("{:?}", d.id());
+        let model = match known.get(&id) {
+            Some(m) => Some(*m),
+            None => tokio::time::timeout(Duration::from_secs(1), probe(d)).await.ok().flatten(),
+        };
+        if let Some(model) = model {
+            known.insert(id.clone(), model);
+            list.push(Dev { id, model });
+        }
+    }
+    known.retain(|id, _| list.iter().any(|d| &d.id == id));
+    emit(Evt::Devices(list));
+    Ok(())
+}
+
+async fn probe(d: UsbDevice) -> Option<u8> {
+    let (client, mut driver) = d.connect().await.ok()?;
+    tokio::select! {
+        _ = driver.run(&client) => None,
+        c = client.get_capabilities() => c.ok().and_then(|c| model_of(c.num_rows as usize, c.num_cols as usize, c.num_layers as usize)),
+    }
+}
+
 type Emit = Box<dyn Fn(Evt)>;
 
 pub fn spawn(evt: std::sync::mpsc::Sender<Evt>, ctx: eframe::egui::Context) -> UnboundedSender<Cmd> {
@@ -59,10 +120,14 @@ pub fn spawn(evt: std::sync::mpsc::Sender<Evt>, ctx: eframe::egui::Context) -> U
             ctx.request_repaint();
         });
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio");
+        if is_demo() {
+            return;
+        }
         rt.block_on(async {
+            let mut known = Known::new();
             let mut last = String::new();
             loop {
-                if let Err(e) = session(&mut rx, &emit).await {
+                if let Err(e) = session(&mut rx, &emit, &mut known).await {
                     let s = format!("{e:#}");
                     if s != last {
                         emit(Evt::Log(s.clone()));
@@ -80,14 +145,23 @@ pub fn spawn(evt: std::sync::mpsc::Sender<Evt>, ctx: eframe::egui::Context) -> U
 }
 
 /// Tek baglanti: surucu biterse (kopma) oturum iptal edilir.
-async fn session(rx: &mut UnboundedReceiver<Cmd>, emit: &Emit) -> Result<()> {
-    let Some(dev) = UsbDevice::discover().await?.into_iter().next() else { return Ok(()) };
+async fn session(rx: &mut UnboundedReceiver<Cmd>, emit: &Emit, known: &mut Known) -> Result<()> {
+    scan(known, emit).await?;
+    let want = SELECTED.lock().unwrap().clone();
+    let mut found: Vec<_> = UsbDevice::discover().await?.into_iter().filter(|d| known.contains_key(&format!("{:?}", d.id()))).collect();
+    if found.is_empty() {
+        return Ok(());
+    }
+    let at = found.iter().position(|d| format!("{:?}", d.id()) == want).unwrap_or(0);
+    let dev = found.swap_remove(at);
+    let active = format!("{:?}", dev.id());
     let (client, mut driver) = dev.connect().await?;
     let work = async {
         let caps = client.get_capabilities().await?;
-        if (caps.num_layers as usize, caps.num_rows as usize, caps.num_cols as usize) != (LAYERS, ROWS, COLS) {
-            bail!("bu cihaz Nexapad 5x4 / 4 katman degil");
-        }
+        let Some(model) = model_of(caps.num_rows as usize, caps.num_cols as usize, caps.num_layers as usize) else {
+            bail!("desteklenmeyen cihaz");
+        };
+        layout::set_model(model);
         emit(Evt::Connected(true));
         read_all(&client, caps.max_macros, emit).await?;
         // Tus testi kilidi arayuzun cizim hizina bagli kalmasin diye burada yenilenir
@@ -96,9 +170,18 @@ async fn session(rx: &mut UnboundedReceiver<Cmd>, emit: &Emit) -> Result<()> {
         let mut preview = 0u8;
         let mut renew = tokio::time::interval(Duration::from_millis(300));
         renew.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut rescan = tokio::time::interval(Duration::from_secs(1));
         loop {
             let cmd = tokio::select! {
                 biased;
+                _ = rescan.tick() => {
+                    scan(known, emit).await?;
+                    let want = SELECTED.lock().unwrap().clone();
+                    if want != active && known.contains_key(&want) {
+                        break;
+                    }
+                    continue;
+                }
                 _ = renew.tick(), if testing || preview != 0 => Cmd::Renew,
                 // pad katman degisimini aninda kendisi bildirir: sormayi beklemeye gerek yok
                 topic = client.next_topic() => {
@@ -143,10 +226,10 @@ async fn session(rx: &mut UnboundedReceiver<Cmd>, emit: &Emit) -> Result<()> {
 }
 
 async fn read_all(c: &Client, macros: u8, emit: &Emit) -> Result<()> {
-    let mut map = Vec::with_capacity(LAYERS * ROWS * COLS);
+    let mut map = Vec::with_capacity(LAYERS * rows() * cols());
     for l in 0..LAYERS as u8 {
-        for r in 0..ROWS as u8 {
-            for k in 0..COLS as u8 {
+        for r in 0..rows() as u8 {
+            for k in 0..cols() as u8 {
                 map.push(to_via_keycode(c.get_key(l, r, k).await?));
             }
         }
@@ -256,8 +339,8 @@ async fn handle(c: &Client, macros: u8, cmd: Cmd, emit: &Emit) -> Result<()> {
         }
         Cmd::MatrixPoll => {
             let s = c.get_matrix_state().await?;
-            let bit = |i: usize| s.pressed_bitmap.get(i / COLS).map_or(false, |b| b >> (i % COLS) & 1 == 1);
-            emit(Evt::Matrix((0..ROWS * COLS).map(bit).collect()));
+            let bit = |i: usize| s.pressed_bitmap.get(i / cols()).map_or(false, |b| b >> (i % cols()) & 1 == 1);
+            emit(Evt::Matrix((0..rows() * cols()).map(bit).collect()));
         }
     }
     Ok(())

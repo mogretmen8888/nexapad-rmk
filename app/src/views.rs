@@ -115,7 +115,7 @@ impl App {
 
     fn set_tab(&mut self, tab: usize) {
         if tab == 1 && self.tab != 1 {
-            self.seen = [false; 17];
+            self.seen = [false; 18];
         }
         self.tab = tab;
     }
@@ -501,8 +501,10 @@ impl App {
             if selected == 0 {
                 return;
             }
-            for i in (0..17).filter(|i| selected >> i & 1 == 1) {
-                l.keys[led_index(i)] = rgb;
+            for i in (0..crate::layout::count()).filter(|i| selected >> i & 1 == 1) {
+                if let Some(k) = l.keys.get_mut(led_index(i)) {
+                    *k = rgb;
+                }
             }
             l.effect = 2;
         } else {
@@ -652,7 +654,7 @@ impl App {
         // tus basina modda secim yoksa genel renk gosterilir
         let chain = self.sel.map(led_index);
         let per = self.wheel_key();
-        let current = self.edit_light().map_or([0, 200, 255], |l| chain.filter(|_| per).map_or(l.color, |c| l.keys[c]));
+        let current = self.edit_light().map_or([0, 200, 255], |l| chain.filter(|_| per).map_or(l.color, |c| l.keys.get(c).copied().unwrap_or(l.color)));
         // herhangi bir tik silme onayini kapatir (carpili daireye tik ise siler)
         let armed = self.preset_del;
         if ui.input(|i| i.pointer.any_click()) {
@@ -666,7 +668,7 @@ impl App {
         });
         // favori tiklandiysa isaretci ayni karede guncellensin
         let per = self.wheel_key();
-        let current = self.edit_light().map_or([0, 200, 255], |l| chain.filter(|_| per).map_or(l.color, |c| l.keys[c]));
+        let current = self.edit_light().map_or([0, 200, 255], |l| chain.filter(|_| per).map_or(l.color, |c| l.keys.get(c).copied().unwrap_or(l.color)));
         let hsv = egui::ecolor::Hsva::from_srgb(current);
         let mark = center + egui::Vec2::angled(hsv.h * std::f32::consts::TAU) * (150.0 * hsv.s);
         ui.painter().circle_filled(mark, 14.0, Color32::from_black_alpha(90));
@@ -695,7 +697,7 @@ impl App {
         };
         text(ui, pos2(cx, y + 18.0), Align2::CENTER_CENTER, title, bold(28.0), t.text);
         y += 52.0;
-        let current = self.edit_light().map_or([0, 200, 255], |l| chain.filter(|_| self.wheel_key()).map_or(l.color, |c| l.keys[c]));
+        let current = self.edit_light().map_or([0, 200, 255], |l| chain.filter(|_| self.wheel_key()).map_or(l.color, |c| l.keys.get(c).copied().unwrap_or(l.color)));
         self.presets(ui, t, cx, y, current, false, armed);
         y += (self.settings.swatches.len() + 1).min(MAX_PRESETS).div_ceil(8) as f32 * 46.0 + 8.0;
         if self.wheel_key() && button(ui, "keyoff", rect(cx - 138.0, y + 53.0, 276.0, 45.0), 22.0, t.seg, "Seçili tuşların ışığını kapat", reg(14.0), t.text) {
@@ -1171,7 +1173,7 @@ impl App {
         };
         text(ui, pos2(c, 180.0), Align2::CENTER_CENTER, status, reg(14.0), color);
         self.pad(ui, pos2(c - 300.0, 196.0), true);
-        let pressed: Vec<String> = (0..17).filter(|&i| self.pressed(i)).map(|i| self.key_name(self.layer, i)).collect();
+        let pressed: Vec<String> = (0..crate::layout::count()).filter(|&i| self.pressed(i)).map(|i| self.key_name(self.layer, i)).collect();
         let pressed = if pressed.is_empty() { "-".to_string() } else { pressed.join(", ") };
         text(ui, pos2(c, 808.0), Align2::CENTER_CENTER, format!("Basılı: {pressed}"), reg(14.0), t.mute);
         let can = self.connected && !self.old_firmware;
@@ -1183,7 +1185,7 @@ impl App {
             self.lock = None;
         }
         if button(ui, "reset", rect(c + 35.0, 836.0, 140.0, 41.0), 20.0, t.seg, "Sıfırla", reg(14.0), t.text) {
-            self.seen = [false; 17];
+            self.seen = [false; 18];
         }
     }
 

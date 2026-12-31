@@ -1,6 +1,6 @@
 [package]
 name = "nexapad-rmk"
-version = "1.18.2"
+version = "1.18.3"
 edition = "2021"
 description = "Nexapad makropad icin RMK/Rynk yapilandiricisi + plugin sistemi"
 

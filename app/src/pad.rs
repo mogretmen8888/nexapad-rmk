@@ -147,8 +147,9 @@ impl App {
         let zoom = self.pad_zoom;
         let pr = Proj { origin: min, zoom };
         let p = ui.painter().clone();
-        soft(ui, &pr.path(&ring(-196., -226., 392., 500., 30.), -40.), Color32::BLACK, 0.45, 30.0 * zoom, false);
-        let outer = ring(-202., -248., 404., 496., 24.);
+        let wide = crate::layout::model() == crate::layout::M36;
+        soft(ui, &pr.path(&if wide { ring(-288., -134., 576., 316., 30.) } else { ring(-196., -226., 392., 500., 30.) }, -40.), Color32::BLACK, 0.45, 30.0 * zoom, false);
+        let outer = if wide { ring(-294., -156., 588., 312., 24.) } else { ring(-202., -248., 404., 496., 24.) };
         solid(ui, &pr, &outer, -30., &outer, 0., if dark { [44., 46., 52.] } else { [128., 132., 141.] });
         let top = pr.path(&outer, 0.);
         if !test {
@@ -165,28 +166,34 @@ impl App {
             }
         });
         p.add(Shape::closed_line(top, Stroke::new(1.2_f32, white(71))));
-        fill(ui, &pr.path(&ring(-188., -234., 376., 468., 12.), 0.), hex(0x0c0d10), Stroke::new(3.0_f32, Color32::from_black_alpha(153)));
+        fill(ui, &pr.path(&if wide { ring(-280., -142., 560., 284., 12.) } else { ring(-188., -234., 376., 468., 12.) }, 0.), hex(0x0c0d10), Stroke::new(3.0_f32, Color32::from_black_alpha(153)));
 
         let geo = |i: usize| {
-            let (c, r, w, h) = POS[i];
-            (-184.0 + c * 92.0, -230.0 + r * 92.0, w * 92.0 - 5.0, h * 92.0 - 5.0)
+            let (c, r, w, h) = if wide { ((i % 6) as f32, (i / 6) as f32, 1., 1.) } else { POS[i] };
+            let (x0, y0) = if wide { (-276.0, -138.0) } else { (-184.0, -230.0) };
+            (x0 + c * 92.0, y0 + r * 92.0, w * 92.0 - 5.0, h * 92.0 - 5.0)
         };
         // isik haleleri tum tuslarin altinda
-        for i in 0..17 {
+        for i in 0..crate::layout::count() {
             let (x, y, w, h) = geo(i);
             if let Some((c, level)) = self.led(i) {
                 let a = if self.anims[i].is_some() { 1.0 } else if dark { 0.95 } else { 0.55 };
                 soft(ui, &pr.path(&ring(x - 1., y + 3., w + 10., h + 8., 18.), 0.), c, a * 0.75 * level, 13.0 * zoom, dark);
             }
         }
-        for i in 0..17 {
+        for i in 0..crate::layout::count() {
             let (x, y, w, h) = geo(i);
             let led = self.led(i);
             let (c, level) = led.unwrap_or((hex(0x3a3a3a), 0.0));
             let on = if test { self.pressed(i) } else { self.tab != crate::home::HOME && self.selection() >> i & 1 == 1 };
             let dn = self.anims[i].map_or(0.0, |a| a.value().0);
-            let lo = ring(x + 1., y + 1., w - 2., h - 2., 9.);
-            let hi = ring(x + 9. + dn, y + 5. + dn * 4., w - 18. - dn * 2., h - 17., 9.);
+            let knob = wide && i == crate::layout::ENCODER;
+            let lo = ring(x + 1., y + 1., w - 2., h - 2., if knob { w / 2. - 1. } else { 9. });
+            let hi = if knob {
+                ring(x + 9. + dn, y + 7. + dn * 4., w - 18. - dn * 2., w - 18. - dn * 2., w / 2. - 9. - dn)
+            } else {
+                ring(x + 9. + dn, y + 5. + dn * 4., w - 18. - dn * 2., h - 17., 9.)
+            };
             let z = 24.0 - dn * 14.0;
             soft(ui, &pr.path(&ring(x + 5., y + 9., w - 6., h - 6., 12.), 1.), Color32::BLACK, 0.5, 9.0 * zoom, false);
             let unlit: [f32; 3] = if dark { [104., 106., 114.] } else { [196., 199., 205.] };
@@ -219,6 +226,11 @@ impl App {
                 if level > 0.0 { Color32::from_rgb(q[0] as u8, q[1] as u8, q[2] as u8) } else { white(41) }
             };
             p.add(Shape::closed_line(top, Stroke::new(if on { 2.5_f32 } else { 1.0 }, line)));
+            if knob {
+                // iki adim = bir birim (20 derece)
+                let a = ((self.enc_steps / 2) as f32 * 20.0 - 90.0).to_radians();
+                p.circle_filled(pr.point(x + w / 2. + a.cos() * 27., y + h / 2. - 2. + a.sin() * 27., z), 3.5 * zoom, Color32::WHITE);
+            }
             let name = self.key_name(self.layer, i);
             let (fs, lines) = wrap(&name, w);
             let base = pr.point(x + 19. + dn, y + 27. + dn * 4., z);
@@ -229,7 +241,7 @@ impl App {
             }
         }
         // dokunma alanlari (giris ekraninda pad yalnizca resimdir, tiklama karta gider)
-        let touch = if self.tab == crate::home::HOME { 0 } else { 17 };
+        let touch = if self.tab == crate::home::HOME { 0 } else { crate::layout::count() };
         for i in 0..touch {
             let (x, y, w, h) = geo(i);
             let area = Rect::from_min_max(pr.point(x + 9., y + 5., 24.), pr.point(x + w - 9., y + h - 12., 24.));
@@ -239,6 +251,15 @@ impl App {
                 if !test && !ui.input(|i| i.modifiers.command || i.modifiers.shift) {
                     self.click_key(i, false);
                 }
+            }
+            if wide && i == crate::layout::ENCODER {
+                if r.hovered() {
+                    self.enc_steps += ui.input(|i| i.events.iter().map(|e| match e {
+                        eframe::egui::Event::MouseWheel { delta, .. } if delta.y != 0.0 => delta.y.signum() as i32,
+                        _ => 0,
+                    }).sum::<i32>());
+                }
+                r.clone().on_hover_text(format!("Encoder: {} birim (tekerlekle dene, 2 adım = 1 birim)", self.enc_steps / 2));
             }
             if r.clicked() && !test {
                 let add = ui.input(|i| i.modifiers.command || i.modifiers.shift);

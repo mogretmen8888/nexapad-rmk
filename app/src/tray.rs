@@ -170,7 +170,7 @@ pub fn start(win: WinCtl, quitting: Arc<AtomicBool>) -> Option<TrayIcon> {
     let icon = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
-        .with_tooltip("Nexapad RMK (tık: aç · sağ tık: çıkış)")
+        .with_tooltip("NexaStudio (tık: aç · sağ tık: çıkış)")
         .with_icon(make_icon(0))
         .build()
         .ok()?;

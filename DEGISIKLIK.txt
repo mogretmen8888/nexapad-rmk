@@ -1,3 +1,9 @@
+1.18.3
+- Uygulamanın adı NexaStudio oldu.
+- NexaPad 5x4 artık NexaPad 4x5 olarak adlandırılıyor.
+- NexaPad 3x6 desteği (sağ üstte encoder, 2 adım = 1 birim). 3x6 firmware henüz yok.
+- Giriş ekranı yalnızca bağlı cihazları gösteriyor.
+
 1.18.2
 - "Bağlı" yazısının pencere kenarında kesilmesi düzeltildi.
 - README görselleri yenilendi ve yükleme betiği yeni görsellerle çalışacak şekilde düzeltildi.
