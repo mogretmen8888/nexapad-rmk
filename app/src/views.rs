@@ -60,7 +60,10 @@ fn segmented(ui: &Ui, id: &str, center_x: f32, y: f32, labels: &[&str], sel: usi
     x += outer.0;
     let mut out = None;
     for (i, (l, w)) in labels.iter().zip(widths).enumerate() {
-        if button(ui, (id, i), rect(x, y + outer.0, w, h), round.1, if i == sel { t.on } else { CLEAR }, l, reg(14.0), t.text) {
+        if i == sel {
+            ui.painter().rect_stroke(rect(x, y + outer.0, w, h), round.1, Stroke::new(1.0_f32, t.sel_line));
+        }
+        if button(ui, (id, i), rect(x, y + outer.0, w, h), round.1, if i == sel { t.sel } else { CLEAR }, l, reg(14.0), if i == sel { t.sel_text } else { t.text }) {
             out = Some(i);
         }
         x += w + outer.1;
@@ -71,8 +74,11 @@ fn segmented(ui: &Ui, id: &str, center_x: f32, y: f32, labels: &[&str], sel: usi
 /// Sola yasli liste satiri (katmanlar, kategoriler)
 fn row(ui: &Ui, id: impl std::hash::Hash, r: Rect, round: f32, active: bool, label: &str, inset: f32, t: Theme) -> bool {
     let p = hit(ui, id, r);
-    ui.painter().rect_filled(p.rect, round, brighten(if active { t.on } else { CLEAR }, p.glow));
-    text(ui, p.rect.left_center() + vec2(inset, 0.0), Align2::LEFT_CENTER, label, reg(14.0 * p.scale), t.text);
+    ui.painter().rect_filled(p.rect, round, brighten(if active { t.sel } else { CLEAR }, p.glow));
+    if active {
+        ui.painter().rect_stroke(p.rect, round, Stroke::new(1.0_f32, t.sel_line));
+    }
+    text(ui, p.rect.left_center() + vec2(inset, 0.0), Align2::LEFT_CENTER, label, reg(14.0 * p.scale), if active { t.sel_text } else { t.text });
     p.resp.clicked()
 }
 
@@ -206,7 +212,7 @@ impl App {
         }
         // secili tus
         let card = rect(W - 268.0, 64.0 + 154.0, 240.0, 260.0);
-        ui.painter().rect_filled(card, 18.0, t.panel);
+        crate::paint::glass(&ui.painter(), card, 18.0, t);
         if ui.is_enabled() {
             self.solid.push(card);
         }
@@ -240,7 +246,7 @@ impl App {
 
     fn bottom_panel(&mut self, ui: &mut Ui, t: Theme) {
         let panel = Rect::from_min_max(pos2(28.0, 632.0), pos2(W - 28.0, H - 16.0));
-        ui.painter().rect_filled(panel, 22.0, t.panel);
+        crate::paint::glass(&ui.painter(), panel, 22.0, t);
         if ui.is_enabled() {
             self.solid.push(panel);
         }
@@ -631,7 +637,7 @@ impl App {
 
     fn light_panel(&mut self, ui: &mut Ui, t: Theme, x: f32) {
         let panel = rect(x, 80.0, 1112.0, 936.0);
-        ui.painter().rect_filled(panel, 26.0, t.panel);
+        crate::paint::glass(&ui.painter(), panel, 26.0, t);
         self.solid.push(panel);
         self.layer_tabs(ui, t, x);
         let cx = x + 44.0 + 200.0;
@@ -704,12 +710,12 @@ impl App {
             let r = rect(left + (i % 4) as f32 * 147.0, top + 48.0 + (i / 4) as f32 * 104.0, 135.0, 92.0);
             let on = self.edit_light().is_some_and(|l| l.effect as usize == i);
             let p = hit(ui, ("mode", i), r);
-            ui.painter().rect_filled(p.rect, 16.0, brighten(if on { t.on } else { t.seg }, p.glow));
+            ui.painter().rect_filled(p.rect, 16.0, brighten(if on { t.sel } else { t.seg }, p.glow));
             if on {
-                ui.painter().rect_stroke(p.rect.shrink(1.0), 15.0, Stroke::new(2.0_f32, t.text));
+                ui.painter().rect_stroke(p.rect.shrink(1.0), 15.0, Stroke::new(1.0_f32, t.sel_line));
             }
             swatch(ui, i, Rect::from_center_size(p.rect.center() - vec2(0.0, 13.0), vec2(70.0, 8.0) * p.scale));
-            text(ui, p.rect.center() + vec2(0.0, 13.0), Align2::CENTER_CENTER, n, reg(14.0 * p.scale), t.text);
+            text(ui, p.rect.center() + vec2(0.0, 13.0), Align2::CENTER_CENTER, n, reg(14.0 * p.scale), if on { t.sel_text } else { t.text });
             if p.resp.clicked() {
                 if let Some(mut l) = self.edit_light() {
                     l.effect = i as u8;
@@ -735,7 +741,7 @@ impl App {
         // basinca parla: hiz yerine parlama suresi (saga dogru uzar)
         let flash = effect == 6;
         let card = rect(x, 660.0, 624.0, 356.0);
-        ui.painter().rect_filled(card, 26.0, t.panel);
+        crate::paint::glass(&ui.painter(), card, 26.0, t);
         self.solid.push(card);
         let inner = card.shrink2(vec2(34.0, 24.0));
         let block = 26.0 + 24.0 + 18.0 + 34.0;
@@ -771,7 +777,7 @@ impl App {
             let w = bar.width() * value / 100.0;
             if w > 0.5 {
                 // cubugun yuvarlak seklinde kirpilan dolgu
-                ui.painter().with_clip_rect(rect(bar.left(), bar.top(), w, 34.0).intersect(ui.clip_rect())).rect_filled(bar, 12.0, t.text);
+                ui.painter().with_clip_rect(rect(bar.left(), bar.top(), w, 34.0).intersect(ui.clip_rect())).rect_filled(bar, 12.0, t.primary);
             }
             let r = ui.interact(bar, egui::Id::new(("slider", i)), Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
             if r.is_pointer_button_down_on() || r.clicked() {
@@ -801,7 +807,7 @@ impl App {
     // ================= Makrolar =================
     fn macro_panel(&mut self, ui: &mut Ui, t: Theme, x: f32) {
         let panel = rect(x, 80.0, 1112.0, 936.0);
-        ui.painter().rect_filled(panel, 26.0, t.panel);
+        crate::paint::glass(&ui.painter(), panel, 26.0, t);
         self.solid.push(panel);
         let inner = panel.shrink(36.0);
         let n = self.macro_text.len();
@@ -826,7 +832,10 @@ impl App {
                     continue;
                 }
                 let p = hit(&tabs, ("m", k), r);
-                tabs.painter().rect_filled(p.rect, 11.0, brighten(if k == i { t.on } else { CLEAR }, p.glow));
+                tabs.painter().rect_filled(p.rect, 11.0, brighten(if k == i { t.sel } else { CLEAR }, p.glow));
+                if k == i {
+                    tabs.painter().rect_stroke(p.rect, 11.0, Stroke::new(1.0_f32, t.sel_line));
+                }
                 text(&tabs, p.rect.center() - vec2(0.0, 6.0), Align2::CENTER_CENTER, format!("M{k}"), bold(15.0 * p.scale), t.text);
                 if !self.macro_text[k].trim().is_empty() {
                     tabs.painter().circle_filled(p.rect.center() + vec2(0.0, 13.0), 2.5, t.text);
@@ -1124,7 +1133,7 @@ impl App {
             self.assign(0x7700 + i as u16);
         }
         let write = if ok && dirty { 1.0 } else { 0.4 };
-        if button(ui, "write", rect(inner.right() - 140.0, actions_y, 140.0, 44.0), 22.0, t.text.gamma_multiply(write), "Cihaza yaz", bold(14.0), t.panel) && ok {
+        if button(ui, "write", rect(inner.right() - 140.0, actions_y, 140.0, 44.0), 22.0, t.primary.gamma_multiply(write), "Cihaza yaz", bold(14.0), t.on_primary) && ok {
             self.write_macros();
         }
         if button(ui, "reread", rect(inner.right() - 350.0, actions_y, 200.0, 44.0), 22.0, t.seg, "Cihazdan yeniden oku", reg(14.0), t.text) {
@@ -1313,7 +1322,7 @@ impl App {
                 }
             }
             let r = line(ui, 55.0);
-            ui.painter().rect_filled(r, 14.0, t.panel);
+            crate::paint::glass(&ui.painter(), r, 14.0, t);
             text(ui, pos2(r.left() + 20.0, r.center().y), Align2::LEFT_CENTER, "Pad voltajı", bold(16.0), t.text);
             let volt = match self.vsys {
                 Some(mv) if self.connected => format!("{:.2} V", mv as f32 / 1000.0),
@@ -1324,7 +1333,7 @@ impl App {
             text(ui, r.left_bottom() - vec2(0.0, 10.0), Align2::LEFT_CENTER, "Sürüm", bold(18.0), t.text);
             self.version_rows(ui, t, w);
             let r = line(ui, 200.0);
-            ui.painter().rect_filled(r, 14.0, t.panel);
+            crate::paint::glass(&ui.painter(), r, 14.0, t);
             self.save_panel(ui, t, r);
             self.plugins_section(ui, t, w);
             ui.add_space(26.0);
@@ -1344,7 +1353,7 @@ impl App {
     /// Logolar yan yana; secili olanin etrafinda cizgi
     fn logo_row(&mut self, ui: &mut Ui, t: Theme, row: Rect) {
         self.load_logos(ui.ctx());
-        ui.painter().rect_filled(row, 14.0, t.panel);
+        crate::paint::glass(&ui.painter(), row, 14.0, t);
         let step = row.width() / crate::tray::LOGOS as f32;
         for i in 0..crate::tray::LOGOS {
             let center = pos2(row.left() + step * (i as f32 + 0.5), row.center().y);
@@ -1394,7 +1403,7 @@ impl App {
         let mut start = false;
         for (i, (name, version, new)) in rows.into_iter().enumerate() {
             let r = ui.allocate_exact_size(vec2(w, 70.0), Sense::hover()).0;
-            ui.painter().rect_filled(r, 14.0, t.panel);
+            crate::paint::glass(&ui.painter(), r, 14.0, t);
             text(ui, pos2(r.left() + 20.0, r.top() + 25.0), Align2::LEFT_CENTER, name, bold(16.0), t.text);
             text(ui, pos2(r.left() + 20.0, r.top() + 48.0), Align2::LEFT_CENTER, version, reg(14.0), t.mute);
             let (right, label, c) = match &new {
@@ -1402,7 +1411,7 @@ impl App {
                 None => (r.right() - 20.0, info.to_string(), GREEN),
             };
             text(ui, pos2(right, r.center().y), Align2::RIGHT_CENTER, label, reg(14.0), c);
-            if new.is_some() && button(ui, ("vup", i), rect(r.right() - 124.0, r.center().y - 20.0, 104.0, 40.0), 20.0, t.text, "Güncelle", bold(14.0), t.panel) {
+            if new.is_some() && button(ui, ("vup", i), rect(r.right() - 124.0, r.center().y - 20.0, 104.0, 40.0), 20.0, t.primary, "Güncelle", bold(14.0), t.on_primary) {
                 start = true;
             }
         }

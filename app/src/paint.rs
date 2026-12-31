@@ -17,14 +17,29 @@ pub struct Theme {
     pub mute: Color32,
     pub cap: Color32,
     pub on: Color32,
+    pub primary: Color32,
+    pub on_primary: Color32,
+    pub line: Color32,
+    pub glass: Color32,
+    pub shine: Color32,
+    pub sel: Color32,
+    pub sel_line: Color32,
+    pub sel_text: Color32,
 }
 
 pub fn theme(light: bool) -> Theme {
     if light {
-        Theme { bg: hex(0xe8e8ed), panel: hex(0xf5f5f7), seg: hex(0xdcdce1), text: hex(0x1d1d1f), mute: hex(0x5f5f64), cap: hex(0xffffff), on: hex(0xffffff) }
+        Theme { bg: hex(0xe8e8ed), panel: hex(0xf5f5f7), seg: hex(0xdcdce1), text: hex(0x1d1d1f), mute: hex(0x5f5f64), cap: hex(0xffffff), on: hex(0xffffff), primary: hex(0x1d1d1f), on_primary: hex(0xffffff), line: hex(0xd6d6dc), glass: hex(0xf5f5f7), shine: Color32::TRANSPARENT, sel: hex(0xffffff), sel_line: Color32::TRANSPARENT, sel_text: hex(0x1d1d1f) }
     } else {
-        Theme { bg: hex(0x000000), panel: hex(0x161618), seg: hex(0x232326), text: hex(0xf5f5f7), mute: hex(0x98989d), cap: hex(0x2c2c2e), on: hex(0x48484c) }
+        Theme { bg: hex(0x080809), panel: hex(0x151517), seg: hex(0x232326), text: hex(0xf2f2f3), mute: hex(0x98989d), cap: hex(0x232326), on: hex(0x48484c), primary: hex(0xf2f2f3), on_primary: hex(0x080809), line: hex(0x242427), glass: hex(0x151517), shine: Color32::TRANSPARENT, sel: hex(0x48484c), sel_line: Color32::TRANSPARENT, sel_text: hex(0xf2f2f3) }
     }
+}
+
+/// Cam panel: yari saydam dolgu, ince kenar, ustte parlak cizgi
+pub fn glass(p: &egui::Painter, r: Rect, round: f32, t: Theme) {
+    p.rect_filled(r, round, t.glass);
+    p.rect_stroke(r, round, Stroke::new(1.0_f32, t.line));
+    p.hline((r.left() + round)..=(r.right() - round), r.top() + 1.0, Stroke::new(1.0_f32, t.shine));
 }
 
 /// CSS rgba(255,255,255,a/255) karsiligi
@@ -33,8 +48,8 @@ pub const fn white(a: u8) -> Color32 {
 }
 
 pub const RED: Color32 = hex(0xd9776f);
-pub const AMBER: Color32 = hex(0xd3a35c);
-pub const GREEN: Color32 = hex(0x79b586);
+pub const AMBER: Color32 = hex(0xd6ba94);
+pub const GREEN: Color32 = hex(0x83ac91);
 pub const CLEAR: Color32 = Color32::TRANSPARENT;
 
 /// v17 Segoe UI kullaniyor: Windows'taki dosyalar yuklenir, yoksa gomulu Inter.

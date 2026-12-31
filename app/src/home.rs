@@ -113,7 +113,7 @@ impl App {
         let l = layer(ui, ui.clip_rect(), k);
         l.interact(pop, Id::new("h-pop-bg"), Sense::click());
         soft(&l, &[pop.left_top(), pop.right_top(), pop.right_bottom(), pop.left_bottom()], Color32::BLACK, 0.35 * k, 26.0, false);
-        l.painter().rect_filled(pop, 18.0, t.panel);
+        crate::paint::glass(&l.painter(), pop, 18.0, t);
         l.painter().rect_stroke(pop, 18.0, Stroke::new(1.0_f32, t.seg));
         self.load_logos(l.ctx());
         let logo = (self.settings.app_icon as usize).min(self.logo_tex.len() - 1);
@@ -126,7 +126,7 @@ impl App {
         l.painter().rect_filled(bx, 14.0, t.seg);
         l.painter().galley(bx.min + vec2(10.0, 14.0), galley, t.text);
         let go = Rect::from_min_size(pos2(bx.left(), bx.bottom() + 12.0), vec2(348.0, 44.0));
-        if button(&l, "h-upd-go", go, 22.0, t.text, "Güncelle", bold(14.0), t.panel) {
+        if button(&l, "h-upd-go", go, 22.0, t.primary, "Güncelle", bold(14.0), t.on_primary) {
             // ilerleme ve "Yeniden baslat" Ayarlar'da gorunur
             (self.tab, self.update_open) = (3, false);
             self.start_update(&ui.ctx().clone());

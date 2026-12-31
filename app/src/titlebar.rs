@@ -46,7 +46,8 @@ impl App {
         let (left, right, y) = (bar.left(), bar.right(), bar.center().y);
         let clip = ui.clip_rect();
         ui.set_clip_rect(Rect::from_min_size(Pos2::ZERO - off, screen));
-        ui.painter().rect_filled(bar, 0.0, t.panel);
+        ui.painter().rect_filled(bar, 0.0, if self.settings.light_theme { t.panel } else { crate::paint::hex(0x111113) });
+        ui.painter().hline(bar.x_range(), bar.bottom() - 0.5, Stroke::new(1.0_f32, t.line));
         if ui.is_enabled() {
             self.solid.push(bar);
         }
@@ -128,7 +129,7 @@ impl App {
             let c = p.rect.center();
             match kind {
                 0 => gear(ui, c, t.text),
-                1 => bulb(ui, c, if rgb { hex(0xffc15e) } else { t.mute }),
+                1 => bulb(ui, c, if rgb { hex(0xd6ba94) } else { t.mute }),
                 _ if self.settings.light_theme => sun(ui, c, t.text),
                 _ => moon(ui, c, t.text),
             }
