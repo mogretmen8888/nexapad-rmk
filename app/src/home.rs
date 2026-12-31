@@ -95,6 +95,57 @@ impl App {
         }
     }
 
+    /// Guncelleme penceresi: kapanana kadar uygulamada islem yapilamaz
+    pub(crate) fn update_modal(&mut self, ctx: &egui::Context, t: Theme) {
+        if !self.updating {
+            return;
+        }
+        let (title, body, action) = match self.updater.state() {
+            update::State::Working(s) => ("Güncelleniyor", s, None),
+            update::State::Done { message, restart: true } => ("Güncelleme hazır", message, Some("Yeniden başlat")),
+            update::State::Done { message, .. } => ("Güncelleme tamam", message, Some("Tamam")),
+            update::State::Error(e) => ("Güncellenemedi", e, Some("Tamam")),
+            _ => {
+                self.updating = false;
+                return;
+            }
+        };
+        // arkadaki metin kutusu klavyeden yazi almasin
+        ctx.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+        // pencere dugmeleri (baslik cubugu) kullanilabilir kalir
+        let mut screen = ctx.screen_rect();
+        screen.min.y = crate::titlebar::canvas_offset(screen.size()).y;
+        egui::Area::new(Id::new("update-modal")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ctx, |ui| {
+            ui.set_clip_rect(screen);
+            ui.allocate_rect(screen, Sense::click_and_drag());
+            ui.painter().rect_filled(screen, 0.0, Color32::from_black_alpha(160));
+            let pop = Rect::from_center_size(screen.center(), vec2(460.0, 260.0));
+            ui.painter().rect_filled(pop, 22.0, t.panel);
+            ui.painter().rect_stroke(pop, 22.0, Stroke::new(1.0_f32, t.seg));
+            text(ui, pos2(pop.center().x, pop.top() + 46.0), Align2::CENTER_CENTER, title, bold(22.0), t.text);
+            let mut job = egui::text::LayoutJob::simple(body, reg(15.0), t.mute, 400.0);
+            job.wrap.max_rows = 5;
+            let galley = ui.painter().layout_job(job);
+            ui.painter().galley(pos2(pop.left() + 30.0, pop.top() + 80.0), galley, t.mute);
+            let Some(label) = action else { return };
+            let go = Rect::from_min_size(pos2(pop.left() + 30.0, pop.bottom() - 70.0), vec2(400.0, 46.0));
+            if button(ui, "modal-go", go, 23.0, t.primary, label, bold(15.0), t.on_primary) {
+                if label == "Tamam" {
+                    self.updating = false;
+                } else {
+                    match std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--guncellendi").spawn()) {
+                        Ok(_) => self.quit_app(ui.ctx()),
+                        Err(e) => self.log.push(format!("Yeniden başlatılamadı: {e}")),
+                    }
+                }
+            }
+        });
+    }
+
     /// "Yeni surum" hapi; ustune gelince altinda surum notlari ve Guncelle dugmesi acilir
     pub(crate) fn update_popup(&mut self, ui: &mut Ui, t: Theme, right: f32, top: f32) {
         let update::State::Checked(latest) = self.updater.state() else {
@@ -147,8 +198,8 @@ impl App {
         l.painter().galley(bx.min + vec2(10.0, 14.0), galley, t.text);
         let go = Rect::from_min_size(pos2(bx.left(), bx.bottom() + 12.0), vec2(348.0, 44.0));
         if button(&l, "h-upd-go", go, 22.0, t.primary, "Güncelle", bold(14.0), t.on_primary) {
-            // ilerleme ve "Yeniden baslat" Ayarlar'da gorunur
-            (self.tab, self.update_open) = (3, false);
+            // ilerleme ve "Yeniden baslat" ortadaki pencerede gorunur
+            self.update_open = false;
             self.start_update(&ui.ctx().clone());
         }
     }

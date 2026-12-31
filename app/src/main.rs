@@ -41,6 +41,8 @@ struct App {
     cmd: tokio::sync::mpsc::UnboundedSender<Cmd>,
     evt: Receiver<Evt>,
     connected: bool,
+    /// kullanici guncelleme baslatti: ortadaki pencere acik
+    updating: bool,
     devices: Vec<device::Dev>,
     enc_steps: i32,
     vsys: Option<u16>,
@@ -162,6 +164,7 @@ impl App {
             cmd,
             evt: erx,
             connected: false,
+            updating: std::env::args().any(|a| a == "--guncelleme-test"),
             devices: device::demo(),
             enc_steps: 0,
             vsys: None,
@@ -238,6 +241,7 @@ impl App {
 
     /// Firmware yazilacaksa once tuslar ve makrolar yedeklenir.
     fn start_update(&mut self, ctx: &egui::Context) {
+        self.updating = true;
         if let update::State::Checked(l) = self.updater.state() {
             if update::firmware_due(&l).is_some() {
                 let p = backup_path();
@@ -759,6 +763,7 @@ impl eframe::App for App {
             ui.set_clip_rect(Rect::from_min_size(egui::Pos2::ZERO, vec2(paint::W, paint::H)));
             self.draw(ui);
         });
+        self.update_modal(ctx, t);
     }
 }
 

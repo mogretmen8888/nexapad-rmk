@@ -23,6 +23,6 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Hazir: Cikti klasorundeki NexapadRMK-Kurulum-1.18.3.exe
+echo Hazir: Cikti klasorundeki NexapadRMK-Kurulum-1.18.4.exe
 explorer "%~dp0Cikti"
 pause

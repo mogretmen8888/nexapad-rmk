@@ -226,6 +226,9 @@ impl Updater {
         if REPO.is_some() {
             u.check(ctx);
         }
+        if std::env::args().any(|a| a == "--guncelleme-test") {
+            *u.0.lock().unwrap() = State::Done { message: "Deneme: güncelleme yüklendi".into(), restart: true };
+        }
         u
     }
 
