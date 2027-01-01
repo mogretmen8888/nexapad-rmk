@@ -221,6 +221,40 @@ impl App {
                 p.circle_filled(pr.point(cx + a.cos() * 25., cy + a.sin() * 25., kz), 3.5 * zoom, Color32::WHITE);
                 let name = self.key_name(self.layer, i);
                 text(ui, pr.point(cx, cy, kz), Align2::CENTER_CENTER, &name, bold(12.0 * zoom), Color32::WHITE);
+                if on && !test && self.tab == 0 && self.menu == 0 {
+                    let c = pr.point(cx, cy, kz);
+                    for (d, title) in ["Sola çevir", "Sağa çevir"].into_iter().enumerate() {
+                        let code = self.encoder[self.layer][d];
+                        let label = crate::keycodes::legend(code).0.to_string();
+                        let w = width(ui, &label, bold(15.0)) + 58.0;
+                        let min = if d == 0 { pos2(c.x - 52.0 * zoom - w, c.y - 20.0) } else { pos2(c.x - w / 2.0, c.y - 92.0 * zoom) };
+                        let area = Rect::from_min_size(min, vec2(w, 40.0));
+                        let sel = self.enc_dir == Some(d);
+                        let t = crate::paint::theme(self.settings.light_theme);
+                        let (bg, fg) = if sel { (t.primary, t.on_primary) } else { (t.seg, t.text) };
+                        let r = ui.interact(area, ui.id().with(("enc", d)), eframe::egui::Sense::click()).on_hover_text(title);
+                        let front = ui.painter();
+                        front.rect_filled(area, 20.0, t.panel);
+                        front.rect_filled(area, 20.0, bg);
+                        // donus oku (sola: saat yonunun tersi)
+                        let o = pos2(area.left() + 23.0, area.center().y);
+                        let m = if d == 0 { 1.0 } else { -1.0 };
+                        let pts: Vec<Pos2> = (0..=20).map(|i| {
+                            let a = (-150.0 + i as f32 * 14.0).to_radians();
+                            pos2(o.x + m * 7.0 * a.cos(), o.y + 7.0 * a.sin())
+                        }).collect();
+                        let tip = pts[0];
+                        let ink = Stroke::new(2.0_f32, fg.gamma_multiply(0.7));
+                        front.add(eframe::egui::Shape::line(pts, ink));
+                        front.line_segment([tip, tip + vec2(0.0, -5.0)], ink);
+                        front.line_segment([tip, tip + vec2(m * 5.0, 0.0)], ink);
+                        text(ui, pos2(area.left() + 38.0, area.center().y), Align2::LEFT_CENTER, &label, bold(15.0), fg);
+                        self.solid.push(area);
+                        if r.clicked() {
+                            self.enc_dir = Some(d);
+                        }
+                    }
+                }
                 continue;
             }
             soft(ui, &pr.path(&ring(x + 5., y + 9., w - 6., h - 6., 12.), 1.), Color32::BLACK, 0.5, 9.0 * zoom, false);
@@ -282,9 +316,10 @@ impl App {
                         _ => 0,
                     }).sum::<i32>());
                 }
-                r.clone().on_hover_text(format!("Encoder: {} birim (tekerlekle dene, 2 adım = 1 birim)", self.enc_steps / 2));
+                
             }
             if r.clicked() && !test {
+                self.enc_dir = None;
                 let add = ui.input(|i| i.modifiers.command || i.modifiers.shift);
                 self.click_key(i, add);
             }

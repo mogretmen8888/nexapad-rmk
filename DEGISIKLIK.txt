@@ -1,3 +1,18 @@
+1.19.4
+- Başlık çubuğuna bağlantı ve şarj simgeleri eklendi.
+
+1.19.3
+- NexaPad 3x6 firmware 1.0.2: UF2 sonrası USB takıp çıkarmadan tanınması için otomatik reset.
+
+1.19.2
+- 3x6: encoder'a tıklayınca sola/sağa çevirme atamaları çıkıyor.
+- Ayarlarda açık olan pad'in yazılım sürümü görünüyor.
+- Açık pad çıkarılınca giriş ekranına dönülüyor.
+
+1.19.1
+- NexaPad 3x6 firmware 1.0.1: F15 yerine BOOTSEL tuşu.
+- NexaPad 3x6 bağlıyken uygulamanın kapanması düzeltildi.
+
 1.19.0
 - NexaPad 3x6 firmware eklendi (ayrı USB kimliği 0x4E51, KY-040 encoder).
 - Uygulamada 3x6 encoder sol üste alındı.

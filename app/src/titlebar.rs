@@ -71,6 +71,12 @@ impl App {
             if button(ui, "bar-dev", rect(x, y - 16.0, 108.0, 32.0), 16.0, t.seg, "Nexapad", reg(15.0), t.text) {
                 (self.tab, self.menu) = (0, 0);
             }
+            // simdiki padler kablolu ve pilsiz
+            let (link, battery) = match crate::status::preview(ui.ctx()) {
+                Some((link, b)) => (link, Some(b)),
+                None => (crate::status::Link::Usb, None),
+            };
+            crate::status::draw(ui, t, x + 118.0, y, link, self.connected, battery);
         }
 
         // sag: pencere dugmeleri

@@ -9,6 +9,7 @@ mod pad;
 mod paint;
 mod plugins;
 mod settings;
+mod status;
 mod tray;
 mod update;
 mod vial;
@@ -45,6 +46,9 @@ struct App {
     updating: bool,
     devices: Vec<device::Dev>,
     enc_steps: i32,
+    encoder: [[u16; 2]; 4],
+    /// secili cevirme yonu: 0 sola, 1 saga
+    enc_dir: Option<usize>,
     vsys: Option<u16>,
     old_firmware: bool,
     /// tus testinde keymap kilidi (kullanici acar)
@@ -169,6 +173,8 @@ impl App {
             updating: std::env::args().any(|a| a == "--guncelleme-test"),
             devices: device::demo(),
             enc_steps: 0,
+            encoder: [[1; 2]; 4],
+            enc_dir: None,
             vsys: None,
             old_firmware: false,
             test_lock: false,
@@ -263,6 +269,11 @@ impl App {
             return;
         }
         let Some(sel) = self.sel else { return };
+        if let Some(d) = self.enc_dir.filter(|_| layout::model() == layout::M36 && sel == layout::ENCODER) {
+            self.encoder[self.layer][d] = code;
+            let _ = self.cmd.send(Cmd::SetEncoder { layer: self.layer as u8, codes: self.encoder[self.layer] });
+            return;
+        }
         let k = &layout::keys()[sel];
         self.keymap[idx(self.layer, k.row, k.col)] = code;
         self.input = keycodes::format(code);
@@ -270,7 +281,7 @@ impl App {
     }
 
     fn save_backup(&mut self) {
-        let data = serde_json::json!({ "keymap": self.keymap, "macros": self.macro_text, "light": self.light, "layers": self.layers });
+        let data = serde_json::json!({ "keymap": self.keymap[..LAYERS * vial::rows() * vial::cols()], "macros": self.macro_text, "light": self.light, "layers": self.layers });
         let msg = match std::fs::write(backup_path(), data.to_string()) {
             Ok(()) => "Yedek kaydedildi".to_string(),
             Err(e) => format!("Kaydedilemedi: {e}"),
@@ -300,13 +311,15 @@ impl App {
             self.layers = layers;
         }
         match read() {
-            Ok((map, macros)) if map.len() == self.keymap.len() => {
+            Ok((mut map, macros)) if map.len() == LAYERS * vial::rows() * vial::cols() => {
+                let n = vial::rows() * vial::cols();
                 for (i, &code) in map.iter().enumerate() {
                     if code != self.keymap[i] {
-                        let (layer, row, col) = ((i / 20) as u8, (i / 4 % 5) as u8, (i % 4) as u8);
+                        let (layer, row, col) = ((i / n) as u8, (i % n / vial::cols()) as u8, (i % vial::cols()) as u8);
                         let _ = self.cmd.send(Cmd::SetKey { layer, row, col, code });
                     }
                 }
+                map.resize(LAYERS * 20, 0);
                 self.keymap = map;
                 self.macro_text = macros;
                 self.write_macros();
@@ -369,14 +382,31 @@ impl App {
                     }
                     self.connected = c;
                 }
-                Evt::Devices(d) => self.devices = d,
+                Evt::Encoder(e) => {
+                    for (a, b) in self.encoder.iter_mut().zip(e) {
+                        *a = b;
+                    }
+                }
+                Evt::Devices(d) => {
+                    // acik olan pad cikarildiysa baska pade atlama: giris ekranina don
+                    let sel = device::SELECTED.lock().unwrap().clone();
+                    let gone = !sel.is_empty() && !d.iter().any(|x| x.id == sel);
+                    self.devices = d;
+                    if gone && (self.tab == 0 || self.tab == 1) {
+                        (self.sel, self.multi, self.enc_dir) = (None, 0, None);
+                        self.go_home();
+                    }
+                }
                 Evt::Log(s) => {
                     self.log.push(s);
                     if self.log.len() > 200 {
                         self.log.remove(0);
                     }
                 }
-                Evt::Keymap(k) => self.keymap = k,
+                Evt::Keymap(mut k) => {
+                    k.resize(LAYERS * 20, 0);
+                    self.keymap = k;
+                }
                 Evt::Macros(m) => {
                     self.macro_text = m.iter().map(|a| vial::macro_to_text(a)).collect();
                     self.macro_saved = self.macro_text.clone();
@@ -424,7 +454,7 @@ impl App {
         match self.keymap[idx(layer, k.row, k.col)] {
             0 => String::new(),
             // cihazdan okunmadan once v17 adlari
-            _ if !self.connected => ["Stop", "Play", "Prev", "Next", "F19", "F20", "F21", "Num +", "F16", "F17", "F18", "F13", "F14", "F15", "Num Ent", "IŞIK", "PrtSc", "F22"].get(i).copied().filter(|_| layout::model() == layout::M45).unwrap_or(["Stop", "Play", "Prev", "Next", "IŞIK", "PrtSc", "F19", "F20", "F21", "F16", "F17", "F18", "F13", "F14", "F15", "Num +", "Num Ent", "F22"][i.min(17)]).into(),
+            _ if !self.connected => ["Stop", "Play", "Prev", "Next", "F19", "F20", "F21", "Num +", "F16", "F17", "F18", "F13", "F14", "F15", "Num Ent", "IŞIK", "PrtSc", "F22"].get(i).copied().filter(|_| layout::model() == layout::M45).unwrap_or(["Stop", "Play", "Prev", "Next", "IŞIK", "PrtSc", "F19", "F20", "F21", "F16", "F17", "F18", "F13", "F14", "BOOTSEL", "Num +", "Num Ent", "F22"][i.min(17)]).into(),
             // transparan: alt (ana) katmandaki tus gosterilir
             1 if layer > 0 => self.key_name(0, i),
             1 => "Trns".into(),

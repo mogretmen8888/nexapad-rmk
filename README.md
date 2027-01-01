@@ -10,7 +10,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.19.0)</strong></a> ·
+    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.19.4)</strong></a> ·
     <a href="#özellikler">Özellikler</a> ·
     <a href="#ekran-görüntüleri">Görseller</a> ·
     <a href="#kurulum">Kurulum</a> ·
@@ -71,7 +71,26 @@
 
 ## Sürüm Notları
 
-### v1.19.0 *(Güncel)*
+### v1.19.4 *(Güncel)*
+
+- Başlık çubuğuna bağlantı ve şarj simgeleri eklendi.
+
+### v1.19.3
+
+- NexaPad 3x6 firmware 1.0.2: UF2 sonrası USB takıp çıkarmadan tanınması için otomatik reset.
+
+### v1.19.2
+
+- 3x6: encoder'a tıklayınca sola/sağa çevirme atamaları çıkıyor.
+- Ayarlarda açık olan pad'in yazılım sürümü görünüyor.
+- Açık pad çıkarılınca giriş ekranına dönülüyor.
+
+### v1.19.1
+
+- NexaPad 3x6 firmware 1.0.1: F15 yerine BOOTSEL tuşu.
+- NexaPad 3x6 bağlıyken uygulamanın kapanması düzeltildi.
+
+### v1.19.0
 
 - NexaPad 3x6 firmware eklendi (ayrı USB kimliği 0x4E51, KY-040 encoder).
 - Uygulamada 3x6 encoder sol üste alındı.

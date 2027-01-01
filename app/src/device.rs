@@ -21,6 +21,7 @@ pub static FIRMWARE: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16
 pub enum Cmd {
     Bootloader,
     ReadAll,
+    SetEncoder { layer: u8, codes: [u16; 2] },
     SetKey { layer: u8, row: u8, col: u8, code: u16 },
     WriteMacros(Vec<Vec<Action>>),
     MatrixPoll,
@@ -40,6 +41,8 @@ pub enum Evt {
     Connected(bool),
     Log(String),
     Keymap(Vec<u16>),
+    /// 3x6: katman basina [sola, saga] tus kodu
+    Encoder(Vec<[u16; 2]>),
     Macros(Vec<Vec<Action>>),
     Matrix(Vec<bool>),
     Vsys(Option<u16>),
@@ -235,6 +238,14 @@ async fn read_all(c: &Client, macros: u8, emit: &Emit) -> Result<()> {
         }
     }
     emit(Evt::Keymap(map));
+    if layout::model() == layout::M36 {
+        let mut enc = vec![];
+        for l in 0..LAYERS as u8 {
+            let a = c.get_encoder(0, l).await?;
+            enc.push([to_via_keycode(a.counter_clockwise), to_via_keycode(a.clockwise)]);
+        }
+        emit(Evt::Encoder(enc));
+    }
     emit(Evt::Layer(c.get_current_layer().await?));
     let fw = c.get_fw_version().await.ok();
     FIRMWARE.store(fw.unwrap_or(0), std::sync::atomic::Ordering::SeqCst);
@@ -285,6 +296,13 @@ async fn handle(c: &Client, macros: u8, cmd: Cmd, emit: &Emit) -> Result<()> {
             let _ = c.bootloader_jump().await;
         }
         Cmd::ReadAll => read_all(c, macros, emit).await?,
+        Cmd::SetEncoder { layer, codes } => {
+            let [ccw, cw] = codes.map(from_via_keycode);
+            if [to_via_keycode(ccw), to_via_keycode(cw)] != codes {
+                bail!("bu kod RMK'de desteklenmiyor");
+            }
+            c.set_encoder(0, layer, rmk_types::action::EncoderAction { clockwise: cw, counter_clockwise: ccw }).await?;
+        }
         Cmd::SetKey { layer, row, col, code } => {
             let a = from_via_keycode(code);
             if to_via_keycode(a) != code {

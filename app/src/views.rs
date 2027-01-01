@@ -212,7 +212,8 @@ impl App {
             let kind = if l == 0 {
                 "Ana"
             } else {
-                let keys = &self.keymap[l * 20..(l + 1) * 20];
+                let n = crate::vial::rows() * crate::vial::cols();
+                let keys = self.keymap.get(l * n..(l + 1) * n).unwrap_or(&[]);
                 if keys.iter().all(|&k| k <= 1) { "Boş" } else if keys.iter().any(|k| (0x7700..0x7780).contains(k)) { "Makro" } else { "Katman" }
             };
             if row(ui, ("layer", l), rect(38.0, top + 45.0 + l as f32 * 43.0, 220.0, 39.0), 10.0, self.layer == l, &format!("{l}  {kind}"), 12.0, t) {
@@ -229,7 +230,9 @@ impl App {
         let mut y = card.top() + 22.0;
         text(ui, pos2(x, y), Align2::LEFT_TOP, "Seçili tuş", reg(14.0), t.mute);
         y += 33.0;
+        let turn = self.enc_dir.filter(|_| self.sel == Some(crate::layout::ENCODER));
         let name = match self.sel {
+            Some(_) if turn.is_some() => keycodes::legend(self.encoder[self.layer][turn.unwrap_or(0)]).0.to_string(),
             Some(i) => Some(self.key_name(self.layer, i)).filter(|n| !n.is_empty()).unwrap_or_else(|| "Boş".to_string()),
             None => "—".to_string(),
         };
@@ -1414,7 +1417,7 @@ impl App {
                 info = "Güncel";
                 app_new = l.app.as_ref().map(|f| f.version.clone());
                 fw_new = update::firmware_due(l).map(|f| f.version.clone());
-                if let Some(f) = l.firmware.as_ref().filter(|f| self.connected && fw < update::MIN_AUTO && update::code(&f.version).is_some_and(|v| fw < v)) {
+                if let Some(f) = l.firmware.as_ref().filter(|f| crate::layout::model() == crate::layout::M45 && self.connected && fw < update::MIN_AUTO && update::code(&f.version).is_some_and(|v| fw < v)) {
                     msg = format!("Bu pad firmware'i uygulamadan güncellenemez. {} UF2'yi bir kez BOOTSEL ile elle yükle.", f.version);
                 }
             }
@@ -1425,9 +1428,11 @@ impl App {
         let fw_text = match (self.connected, fw) {
             (false, _) => "Cihaz bağlı değil".to_string(),
             (true, 0) => "Sürüm okunamadı".to_string(),
+            // 3x6 yazilimi protokol surumu 160 bildiriyor; kendi numarasi 1.0.1
+            (true, 160) if crate::layout::model() == crate::layout::M36 => "Sürüm 1.0.2".to_string(),
             (true, v) => format!("Sürüm {}", update::text(v)),
         };
-        let rows = [("Uygulama", format!("Sürüm {}", env!("CARGO_PKG_VERSION")), app_new), ("Macropad yazılımı", fw_text, fw_new)];
+        let rows = [("Uygulama", format!("Sürüm {}", env!("CARGO_PKG_VERSION")), app_new), (if crate::layout::model() == crate::layout::M36 { "NexaPad 3x6 yazılımı" } else { "NexaPad 4x5 yazılımı" }, fw_text, fw_new)];
         let mut start = false;
         for (i, (name, version, new)) in rows.into_iter().enumerate() {
             let r = ui.allocate_exact_size(vec2(w, 70.0), Sense::hover()).0;

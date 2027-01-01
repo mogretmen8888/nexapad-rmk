@@ -40,7 +40,7 @@ layers = 4
 keys = """
 LT(1,MediaStop) MediaPlayPause MediaPrevTrack MediaNextTrack Kp0 PrintScreen
 F19 F20 F21 F16 F17 F18
-F13 F14 F15 KpPlus KpEnter F22
+F13 F14 Bootloader KpPlus KpEnter F22
 """
 encoders = [["AudioVolUp", "AudioVolDown"]]
 
@@ -70,3 +70,6 @@ encoders = [["_", "_"]]
 
 [storage]
 enabled = true
+# yeni kayit alani: eski tus haritasi silinir, yeni varsayilanlar (BOOTSEL) gelir
+start_addr = 0x100000
+num_sectors = 2

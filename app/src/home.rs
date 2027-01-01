@@ -86,9 +86,10 @@ impl App {
             *crate::device::SELECTED.lock().unwrap() = d.id.clone();
             if demo {
                 crate::layout::set_model(d.model);
-                self.sel = None;
-                self.multi = 0;
             }
+            // onceki modelin secimi yeni modelde olmayabilir
+            self.sel = None;
+            self.multi = 0;
             (self.tab, self.menu) = (0, 0);
             self.entered = Some(ui.input(|i| i.time));
             ui.ctx().request_repaint();

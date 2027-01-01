@@ -16,6 +16,11 @@ mod keyboard {
     }
 
     #[register_processor]
+    fn first_boot() -> crate::FirstBoot {
+        crate::FirstBoot
+    }
+
+    #[register_processor]
     fn leds() -> crate::leds::Leds {
         crate::leds::Leds::new(p.PIO0, p.PIN_0)
     }
@@ -63,6 +68,30 @@ impl rmk::core_traits::Runnable for EncoderButton {
                 down = now;
                 rmk::event::publish_event_async(rmk::event::KeyboardEvent::key(0, 0, down)).await;
             }
+        }
+    }
+}
+
+/// UF2 yuklemesinden sonraki ilk aciliste USB taninmiyor; elle Reset duzeltiyor.
+/// Bootrom karti watchdog ile baslattiysa 3 sn sonra bir kez kendimiz reset atariz.
+pub struct FirstBoot;
+
+impl rmk::core_traits::Runnable for FirstBoot {
+    async fn run(&mut self) -> ! {
+        const DONE: u32 = 0x4E58_3036;
+        embassy_time::Timer::after_secs(3).await;
+        let wd = embassy_rp::pac::WATCHDOG;
+        let reason = wd.reason().read();
+        if wd.scratch0().read() == DONE {
+            // bizim reset'imizden dondu: dongu olmasin
+            wd.scratch0().write_value(0);
+        } else if reason.timer() || reason.force() {
+            wd.scratch0().write_value(DONE);
+            // SCB AIRCR SYSRESETREQ (Reset tusuyla ayni)
+            unsafe { core::ptr::write_volatile(0xE000_ED0C as *mut u32, 0x05FA_0004) };
+        }
+        loop {
+            embassy_time::Timer::after_secs(3600).await;
         }
     }
 }
