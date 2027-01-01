@@ -1,10 +1,10 @@
-NEXAPAD RMK 1.19.4 - OKU BENI
+NEXAPAD RMK 1.19.5 - OKU BENI
 
 KURULUM
 1. Zip'i tamamen bir klasore cikar.
-2. FIRMWARE: BOOTSEL basiliyken USB'ye tak, nexapad-4x5-firmware-1.6.0.uf2 (NexaPad 4x5) veya nexapad-3x6-firmware-1.0.2.uf2 (NexaPad 3x6) dosyasini
+2. FIRMWARE: BOOTSEL basiliyken USB'ye tak, nexapad-4x5-firmware-1.6.1.uf2 (NexaPad 4x5) veya nexapad-3x6-firmware-1.0.2.uf2 (NexaPad 3x6) dosyasini
    RPI-RP2 surucusune kopyala. (.bat bunu YAPMAZ, elle kopyalaman gerekir.)
-3. UYGULAMA: KURULUM-OLUSTUR.bat -> Cikti\NexapadRMK-Kurulum-1.19.4.exe
+3. UYGULAMA: KURULUM-OLUSTUR.bat -> Cikti\NexapadRMK-Kurulum-1.19.5.exe
 Uygulamada "PAD FIRMWARE'I ESKI" yaziyorsa 2. adimi yapmamissindir.
 
 GUNCELLEME

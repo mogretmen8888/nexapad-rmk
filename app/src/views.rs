@@ -145,18 +145,6 @@ impl App {
                 _ => (self.tab, self.menu) = (0, i),
             }
         }
-        // baglanti durumu: tema simgesinin altinda, kucuk nokta + yazi
-        let (state, dot) = if self.connected { ("Bağlı", GREEN) } else { ("Aranıyor…", RED) };
-        // tema simgesinin tam ortasina hizalanir; tasarim alaninin disina tasabildigi icin kirpma pencereye acilir
-        let screen = ui.ctx().screen_rect().size();
-        let off = crate::titlebar::canvas_offset(screen);
-        let center = screen.x - off.x - 276.0;
-        let x = center - (width(ui, state, reg(12.0)) + 13.0) / 2.0;
-        let clip = ui.clip_rect();
-        ui.set_clip_rect(Rect::from_min_size(egui::Pos2::ZERO - off, screen));
-        ui.painter().circle_filled(pos2(x + 3.5, 14.0), 3.5, dot);
-        text(ui, pos2(x + 13.0, 14.0), Align2::LEFT_CENTER, state, reg(12.0), t.mute);
-        ui.set_clip_rect(clip);
     }
 
     // ================= Tuslar sekmesi =================
@@ -1429,7 +1417,7 @@ impl App {
             (false, _) => "Cihaz bağlı değil".to_string(),
             (true, 0) => "Sürüm okunamadı".to_string(),
             // 3x6 yazilimi protokol surumu 160 bildiriyor; kendi numarasi 1.0.1
-            (true, 160) if crate::layout::model() == crate::layout::M36 => "Sürüm 1.0.2".to_string(),
+            (true, _) if crate::layout::model() == crate::layout::M36 => "Sürüm 1.0.2".to_string(),
             (true, v) => format!("Sürüm {}", update::text(v)),
         };
         let rows = [("Uygulama", format!("Sürüm {}", env!("CARGO_PKG_VERSION")), app_new), (if crate::layout::model() == crate::layout::M36 { "NexaPad 3x6 yazılımı" } else { "NexaPad 4x5 yazılımı" }, fw_text, fw_new)];

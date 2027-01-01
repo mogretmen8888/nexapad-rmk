@@ -65,21 +65,23 @@ fn item(ui: &mut Ui, t: Theme, x: f32, y: f32, icon: usize, title: &str, body: &
         return;
     }
     let k = bezier(0.3, 0.8, 0.25, 1.0, a);
-    let pop = rect(x - 20.0, area.bottom() + 12.0 - 10.0 * (1.0 - k), 320.0, 78.0);
+    // aciklama yoksa tek satirlik kucuk balon
+    let (pw, ph) = if body.is_empty() { (crate::paint::width(ui, title, bold(15.0)) + 36.0, 46.0) } else { (320.0, 78.0) };
+    let pop = rect(x - 20.0, area.bottom() + 12.0 - 10.0 * (1.0 - k), pw, ph);
     let l = layer(ui, ui.clip_rect(), k);
     l.painter().rect_filled(pop, 16.0, t.panel);
     l.painter().rect_stroke(pop, 16.0, Stroke::new(1.0_f32, t.seg));
-    text(&l, pop.min + vec2(18.0, 24.0), Align2::LEFT_CENTER, title, bold(15.0), t.text);
+    text(&l, pop.min + vec2(18.0, if body.is_empty() { 23.0 } else { 24.0 }), Align2::LEFT_CENTER, title, bold(15.0), t.text);
     text(&l, pop.min + vec2(18.0, 53.0), Align2::LEFT_CENTER, body, reg(13.0), t.mute);
 }
 
 pub fn draw(ui: &mut Ui, t: Theme, x: f32, y: f32, link: Link, connected: bool, battery: Option<Battery>) {
     let (icon, body) = match link {
-        Link::Usb => (0, "Pad bilgisayara USB kablosuyla bağlı."),
-        Link::Bluetooth => (1, "Pad Bluetooth ile kablosuz bağlı."),
-        Link::Radio => (2, "Pad 2.4 GHz alıcı ile kablosuz bağlı."),
+        Link::Usb => (0, "USB ile bağlı."),
+        Link::Bluetooth => (1, "Bluetooth ile bağlı."),
+        Link::Radio => (2, "2.4 GHz ile bağlı."),
     };
-    item(ui, t, x, y, icon, "Bağlantı", if connected { body } else { "Pad şu an bağlı değil." });
+    item(ui, t, x, y, icon, if connected { body } else { "Bağlı değil." }, "");
     // sarj simgesi yalnizca pilli (kablosuz) padde
     let Some(b) = battery else { return };
     let (icon, body) = match (b.charging, b.level) {

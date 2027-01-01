@@ -200,7 +200,7 @@ index cb90206e6..3ccc25406 100644
 +
 +impl Handle<GetFwVersion> for RynkService<'_> {
 +    async fn handle(&self, _: ()) -> Result<u16, RynkError> {
-+        Ok(160)
++        Ok(161)
 +    }
 +}
 +

@@ -14,11 +14,13 @@ Kart: Raspberry Pi Pico (RP2040). "Pin" = fiziksel bacak numarası, "GP" = GPIO 
 | Sütun 3 | 24 | GP18 |
 | Sütun 4 | 22 | GP17 |
 | Sütun 5 | 21 | GP16 |
-| Encoder (KY-040) CLK | 9 | GP6 |
-| Encoder DT | 10 | GP7 |
-| Encoder SW | 11 | GP8 |
-| Encoder + | 36 | 3V3 |
-| Encoder GND | 8 veya 13 | GND |
+| Encoder A | 9 | GP6 |
+| Encoder B | 10 | GP7 |
+| Encoder C (orta bacak) | 8 veya 13 | GND |
+| Encoder anahtar 1 | 11 | GP8 |
+| Encoder anahtar 2 | 8 veya 13 | GND |
+
+Encoder: PCB'siz 5 bacaklı (EC11), VCC yok. Üçlü tarafta A, C, B; ikili tarafta basma anahtarı. Direnç gerekmez (dahili pull-up).
 
 - Matris diyotsuz. Encoder sol arkada, matriste (0,0) yerinde; altında LED yok.
 - BOOTSEL tuşu: satır 2, sütun 2 (eski F15). Basınca kart UF2 yükleme moduna geçer.

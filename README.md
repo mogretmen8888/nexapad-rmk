@@ -10,7 +10,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.19.4)</strong></a> ·
+    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.19.5)</strong></a> ·
     <a href="#özellikler">Özellikler</a> ·
     <a href="#ekran-görüntüleri">Görseller</a> ·
     <a href="#kurulum">Kurulum</a> ·
@@ -64,14 +64,19 @@
 2. Kurulumu çalıştırıp Nexapad'i USB üzerinden bilgisayara bağla.
 3. NexaStudio üzerinden tuşlarını, katmanlarını ve ışıklarını düzenle.
 
-> **Firmware 1.6.0'a ilk geçiş:** `BOOTSEL` basılıyken cihazı USB'ye tak ve `nexapad-4x5-firmware-1.6.0.uf2` dosyasını `RPI-RP2` sürücüsüne kopyala. Sonraki güncellemeler doğrudan uygulamadan yapılabilir.  
+> **Firmware 1.6.0'a ilk geçiş:** `BOOTSEL` basılıyken cihazı USB'ye tak ve `nexapad-4x5-firmware-1.6.1.uf2` dosyasını `RPI-RP2` sürücüsüne kopyala. Sonraki güncellemeler doğrudan uygulamadan yapılabilir.  
 > Pin şeması ve ek notlar sürüm paketindeki `BENI-OKU` dosyasında yer alır.
 
 ---
 
 ## Sürüm Notları
 
-### v1.19.4 *(Güncel)*
+### v1.19.5 *(Güncel)*
+
+- NexaPad 4x5 firmware 1.6.1: UF2 sonrası takıp çıkarmadan tanınır.
+- USB simgesi yenilendi, sağ üstteki "Bağlı" yazısı kaldırıldı.
+
+### v1.19.4
 
 - Başlık çubuğuna bağlantı ve şarj simgeleri eklendi.
 

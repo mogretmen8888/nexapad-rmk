@@ -1,14 +1,14 @@
 ﻿[Setup]
 AppId={{7B0F4C3E-5A8D-4E2B-9C61-4E584D524D4B}
 AppName=NexaStudio
-AppVersion=1.19.4
+AppVersion=1.19.5
 DefaultDirName={localappdata}\Programs\Nexapad RMK
 DefaultGroupName=Nexapad RMK
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 OutputDir=Cikti
-OutputBaseFilename=NexapadRMK-Kurulum-1.19.4
+OutputBaseFilename=NexapadRMK-Kurulum-1.19.5
 SetupIconFile=nexapad.ico
 UninstallDisplayIcon={app}\nexapad-rmk.exe
 Compression=lzma2
@@ -30,7 +30,7 @@ Type: filesandordirs; Name: "{app}\plugins\stop_kombo"
 
 [Files]
 Source: "nexapad-rmk.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "nexapad-4x5-firmware-1.6.0.uf2"; DestDir: "{app}"; Flags: ignoreversion
+Source: "nexapad-4x5-firmware-1.6.1.uf2"; DestDir: "{app}"; Flags: ignoreversion
 Source: "nexapad-3x6-firmware-1.0.2.uf2"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

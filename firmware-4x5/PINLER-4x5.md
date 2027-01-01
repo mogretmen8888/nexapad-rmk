@@ -20,5 +20,5 @@ Kart: Raspberry Pi Pico (RP2040). "Pin" = fiziksel bacak numarası, "GP" = GPIO 
 - Parlaklık üst sınırı: 255 üzerinden 100.
 - Voltaj ölçümü: GP29 (Pico üzerinde dahili, kablo gerekmez).
 - USB ürün kimliği (PID): 0x4E50
-- Firmware: nexapad-4x5-firmware-1.6.0.uf2
+- Firmware: nexapad-4x5-firmware-1.6.1.uf2
 - Yükleme: BOOTSEL basılıyken USB tak, UF2 dosyasını RPI-RP2 sürücüsüne kopyala.
