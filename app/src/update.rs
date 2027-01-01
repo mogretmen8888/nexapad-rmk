@@ -189,6 +189,10 @@ fn replace_exe(data: &[u8]) -> anyhow::Result<()> {
 /// Pad'in firmware'i eski ve uygulamadan guncellenebilir mi?
 pub fn firmware_due(l: &Latest) -> Option<&File> {
     let now = FIRMWARE.load(Ordering::SeqCst);
+    // yayindaki UF2 4x5 icin: 3x6'ya asla yazma
+    if crate::layout::model() == crate::layout::M36 {
+        return None;
+    }
     l.firmware.as_ref().filter(|f| now >= MIN_AUTO && code(&f.version).is_some_and(|t| t > now))
 }
 

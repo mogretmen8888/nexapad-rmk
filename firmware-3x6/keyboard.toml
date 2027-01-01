@@ -1,0 +1,72 @@
+[keyboard]
+name = "Nexapad 3x6"
+product_name = "Nexapad 3x6"
+manufacturer = "diy"
+vendor_id = 0x6E70
+product_id = 0x4E51
+chip = "rp2040"
+
+[host]
+vial_enabled = false
+rynk_enabled = true
+insecure = true
+
+[matrix]
+# Pico pin 2, 4, 5
+row_pins = ["PIN_1", "PIN_2", "PIN_3"]
+# Pico pin 6, 7, 25, 24, 22, 21
+col_pins = ["PIN_4", "PIN_5", "PIN_19", "PIN_18", "PIN_17", "PIN_16"]
+
+[layout]
+rows = 3
+cols = 6
+map = """
+(0,0) (0,1) (0,2) (0,3) (0,4) (0,5)
+(1,0) (1,1) (1,2) (1,3) (1,4) (1,5)
+(2,0) (2,1) (2,2) (2,3) (2,4) (2,5)
+"""
+
+# KY-040: CLK = GP6 (pin 9), DT = GP7 (pin 10). resolution: kac gecis = 1 birim
+[[input_device.encoder]]
+pin_a = "PIN_6"
+pin_b = "PIN_7"
+resolution = 8
+internal_pullup = true
+
+[keymap]
+layers = 4
+
+[[keymap.layer]]
+keys = """
+LT(1,MediaStop) MediaPlayPause MediaPrevTrack MediaNextTrack Kp0 PrintScreen
+F19 F20 F21 F16 F17 F18
+F13 F14 F15 KpPlus KpEnter F22
+"""
+encoders = [["AudioVolUp", "AudioVolDown"]]
+
+[[keymap.layer]]
+keys = """
+_ Macro1 Macro0 No _ _
+No _ _ _ _ _
+_ _ _ _ _ _
+"""
+encoders = [["_", "_"]]
+
+[[keymap.layer]]
+keys = """
+_ _ _ _ _ _
+_ _ _ _ _ _
+_ _ _ _ _ _
+"""
+encoders = [["_", "_"]]
+
+[[keymap.layer]]
+keys = """
+_ _ _ _ _ _
+_ _ _ _ _ _
+_ _ _ _ _ _
+"""
+encoders = [["_", "_"]]
+
+[storage]
+enabled = true

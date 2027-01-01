@@ -670,7 +670,7 @@ index 3e8626abf..186bfa07c 100644
                              out_pin.set_low().ok();
                          }
 +                        // Nexapad: LED "basinca parla" efekti icin (tek yazar)
-+                        let bit = 1u32 << (((row_idx + ROW_OFFSET) * 4 + col_idx + COL_OFFSET) & 31);
++                        let bit = 1u32 << (((row_idx + ROW_OFFSET) * COL + col_idx + COL_OFFSET) & 31);
 +                        let now = crate::PRESSED.load(core::sync::atomic::Ordering::Relaxed);
 +                        let next = if self.key_states[col_idx][row_idx].pressed { now | bit } else { now & !bit };
 +                        crate::PRESSED.store(next, core::sync::atomic::Ordering::Relaxed);

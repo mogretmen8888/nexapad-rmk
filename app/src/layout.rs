@@ -35,8 +35,8 @@ const PAD45: [Key; 17] = [
 pub const M45: u8 = 0;
 pub const M36: u8 = 1;
 static MODEL: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(M45);
-/// 3x6: en ust siranin en sagi encoder (basma tusu matriste 0,5)
-pub const ENCODER: usize = 5;
+/// 3x6: sol arka (sol ust) tus yerinde encoder (basma tusu matriste 0,0)
+pub const ENCODER: usize = 0;
 const PAD36: [Key; 18] = {
     let mut a = [const { k(0, 0, 0.0, 0.0, 1.0, 1.0) }; 18];
     let mut i = 0;

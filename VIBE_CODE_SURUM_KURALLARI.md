@@ -45,3 +45,11 @@ Gerçek değişiklik yoksa madde uydurma. Firmware değişmediyse bunu ancak kul
 - [ ] Son GitHub README’si yeni sürüm commit’inden sonra tekrar kontrol edildi.
 
 README ve görseller de sürüm paketinin kaynak dosyalarıdır. Yeni sürüm hazırlarken bunları `kaynak/` içine eklemeden yayınlama.
+
+## Cihaz modeli adlandırma kuralı
+
+- Bir cihaza özel olan her yeni dosya ve klasörün adında model numarası bulunur (`4x5`, `3x6` gibi). Örnek: `nexapad-3x6-firmware-1.0.0.uf2`, `firmware-3x6/`.
+- Yeni bir model eklenirken firmware, UF2, kasa/3D model ve notlar aynı şekilde adlandırılır; her modele ayrı bir USB ürün kimliği (PID) verilir.
+- Ana ZIP'in en üst klasöründe her modelin UF2 dosyası, model numarasıyla adlandırılmış olarak bulunur.
+- Bütün modellerin ortak kullandığı dosyalara model numarası eklenmez.
+- Bir dosyanın adı değişirse onu kullanan yerler de güncellenir (`firmware.json`, `.iss`, `BENI-OKU`, `README`).

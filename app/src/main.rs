@@ -424,7 +424,7 @@ impl App {
         match self.keymap[idx(layer, k.row, k.col)] {
             0 => String::new(),
             // cihazdan okunmadan once v17 adlari
-            _ if !self.connected => ["Stop", "Play", "Prev", "Next", "F19", "F20", "F21", "Num +", "F16", "F17", "F18", "F13", "F14", "F15", "Num Ent", "IŞIK", "PrtSc", "F22"].get(i).copied().filter(|_| layout::model() == layout::M45).unwrap_or(["Stop", "Play", "Prev", "Next", "IŞIK", "Stop", "F19", "F20", "F21", "F16", "F17", "F18", "F13", "F14", "F15", "Num +", "Num Ent", "F22"][i.min(17)]).into(),
+            _ if !self.connected => ["Stop", "Play", "Prev", "Next", "F19", "F20", "F21", "Num +", "F16", "F17", "F18", "F13", "F14", "F15", "Num Ent", "IŞIK", "PrtSc", "F22"].get(i).copied().filter(|_| layout::model() == layout::M45).unwrap_or(["Stop", "Play", "Prev", "Next", "IŞIK", "PrtSc", "F19", "F20", "F21", "F16", "F17", "F18", "F13", "F14", "F15", "Num +", "Num Ent", "F22"][i.min(17)]).into(),
             // transparan: alt (ana) katmandaki tus gosterilir
             1 if layer > 0 => self.key_name(0, i),
             1 => "Trns".into(),
@@ -789,10 +789,11 @@ const IPC_ADDR: &str = "127.0.0.1:47932";
 fn led_index(key: usize) -> usize {
     if layout::model() == layout::M36 {
         // encoder altinda LED yok (17 = bos yuva)
-        return match key.cmp(&layout::ENCODER) {
-            std::cmp::Ordering::Less => key,
-            std::cmp::Ordering::Equal => 17,
-            std::cmp::Ordering::Greater => key - 1,
+        // zincir yilan gibi: 1. sira sagdan sola
+        return match key {
+            layout::ENCODER => 17,
+            6..=11 => 16 - key,
+            _ => key - 1,
         };
     }
     [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 13, 12, 11, 16, 14, 15][key]

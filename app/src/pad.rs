@@ -108,6 +108,16 @@ fn solid(ui: &Ui, pr: &Proj, lo: &[(f32, f32)], zlo: f32, hi: &[(f32, f32)], zhi
     }
 }
 
+fn circle(cx: f32, cy: f32, r: f32, rib: f32) -> Vec<(f32, f32)> {
+    (0..72)
+        .map(|i| {
+            let q = i as f32 / 72.0 * std::f32::consts::TAU;
+            let r = r - if i % 2 == 1 { rib } else { 0.0 };
+            (cx + r * q.cos(), cy + r * q.sin())
+        })
+        .collect()
+}
+
 fn mix(a: Color32, b: [f32; 3], q: f32) -> [f32; 3] {
     let a = [a.r(), a.g(), a.b()];
     std::array::from_fn(|i| a[i] as f32 * q + b[i] * (1.0 - q))
@@ -195,6 +205,24 @@ impl App {
                 ring(x + 9. + dn, y + 5. + dn * 4., w - 18. - dn * 2., h - 17., 9.)
             };
             let z = 24.0 - dn * 14.0;
+            if knob {
+                // macropad_6x3.scad sapka(): tirtikli silindir, pahli ust, isaret noktasi
+                let (cx, cy, kz) = (x + w / 2., y + h / 2., 52.0 - dn * 14.0);
+                let col: [f32; 3] = if dark { [62., 64., 72.] } else { [150., 154., 163.] };
+                soft(ui, &pr.path(&circle(cx + 5., cy + 9., 45., 0.), -2.), Color32::BLACK, 0.5, 9.0 * zoom, false);
+                let (lo, mid) = (circle(cx, cy, 41., 3.), circle(cx, cy, 41., 3.));
+                solid(ui, &pr, &lo, 2., &mid, kz - 5., col);
+                solid(ui, &pr, &mid, kz - 5., &circle(cx, cy, 36., 0.), kz, col.map(|c| c + 14.));
+                let top = pr.path(&circle(cx, cy, 36., 0.), kz);
+                let line = if on { Color32::WHITE } else { white(56) };
+                fill(ui, &top, if dark { hex(0x4a4d56) } else { hex(0x8e929c) }, Stroke::new(if on { 2.5_f32 } else { 1.0 }, line));
+                // iki adim = bir birim (18 derece)
+                let a = ((self.enc_steps / 2) as f32 * 18.0 - 90.0).to_radians();
+                p.circle_filled(pr.point(cx + a.cos() * 25., cy + a.sin() * 25., kz), 3.5 * zoom, Color32::WHITE);
+                let name = self.key_name(self.layer, i);
+                text(ui, pr.point(cx, cy, kz), Align2::CENTER_CENTER, &name, bold(12.0 * zoom), Color32::WHITE);
+                continue;
+            }
             soft(ui, &pr.path(&ring(x + 5., y + 9., w - 6., h - 6., 12.), 1.), Color32::BLACK, 0.5, 9.0 * zoom, false);
             let unlit: [f32; 3] = if dark { [104., 106., 114.] } else { [196., 199., 205.] };
             let lit = mix(c, [255.; 3], 0.96);
@@ -226,11 +254,6 @@ impl App {
                 if level > 0.0 { Color32::from_rgb(q[0] as u8, q[1] as u8, q[2] as u8) } else { white(41) }
             };
             p.add(Shape::closed_line(top, Stroke::new(if on { 2.5_f32 } else { 1.0 }, line)));
-            if knob {
-                // iki adim = bir birim (20 derece)
-                let a = ((self.enc_steps / 2) as f32 * 20.0 - 90.0).to_radians();
-                p.circle_filled(pr.point(x + w / 2. + a.cos() * 27., y + h / 2. - 2. + a.sin() * 27., z), 3.5 * zoom, Color32::WHITE);
-            }
             let name = self.key_name(self.layer, i);
             let (fs, lines) = wrap(&name, w);
             let base = pr.point(x + 19. + dn, y + 27. + dn * 4., z);
