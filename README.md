@@ -10,7 +10,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.18.8)</strong></a> ·
+    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.18.10)</strong></a> ·
     <a href="#özellikler">Özellikler</a> ·
     <a href="#ekran-görüntüleri">Görseller</a> ·
     <a href="#kurulum">Kurulum</a> ·
@@ -71,7 +71,15 @@
 
 ## Sürüm Notları
 
-### v1.18.8 *(Güncel)*
+### v1.18.10 *(Güncel)*
+
+- Açılışta çıkan siyah pencerenin nedeni giderildi.
+
+### v1.18.9
+
+- Windows ile gizli başlayınca pencerenin siyah açılması düzeltildi.
+
+### v1.18.8
 
 - Logo değiştirince sabitlenen görev çubuğu ve kısayol ikonları da güncelleniyor.
 

@@ -1,14 +1,14 @@
 ﻿[Setup]
 AppId={{7B0F4C3E-5A8D-4E2B-9C61-4E584D524D4B}
 AppName=NexaStudio
-AppVersion=1.18.8
+AppVersion=1.18.10
 DefaultDirName={localappdata}\Programs\Nexapad RMK
 DefaultGroupName=Nexapad RMK
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 OutputDir=Cikti
-OutputBaseFilename=NexapadRMK-Kurulum-1.18.8
+OutputBaseFilename=NexapadRMK-Kurulum-1.18.10
 SetupIconFile=nexapad.ico
 UninstallDisplayIcon={app}\nexapad-rmk.exe
 Compression=lzma2

@@ -159,7 +159,7 @@ impl App {
         plugins.debug.store(settings.debug_log, Ordering::Relaxed);
         let actions = plugins.actions();
         if hide_first {
-            win.hide();
+            win.cloak(true);
         }
         Self {
             updater: update::Updater::new(&cc.egui_ctx),
@@ -649,9 +649,16 @@ impl eframe::App for App {
             self.log.remove(0);
         }
 
+        // eframe ilk kareden sonra pencereyi kendisi gosterir: gizlemeyi ondan SONRA yap,
+        // yoksa pencere acik kalir ama cizilmez (siyah ekran)
         if self.hide_first {
-            self.hide_first = false;
-            self.win.hide();
+            if ctx.cumulative_pass_nr() == 0 {
+                ctx.request_repaint();
+            } else {
+                self.hide_first = false;
+                self.win.hide();
+                self.win.cloak(false);
+            }
         }
         if ctx.input(|i| i.viewport().close_requested())
             && self.settings.close_to_tray

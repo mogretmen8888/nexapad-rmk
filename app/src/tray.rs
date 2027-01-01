@@ -159,6 +159,22 @@ impl WinCtl {
         let _ = kind;
     }
 
+    /// pencereyi ekranda gostermeden "gorunur" tutar (gizli acilista ilk kare icin)
+    pub fn cloak(&self, on: bool) {
+        #[cfg(windows)]
+        if let Some(h) = self.native() {
+            #[link(name = "dwmapi")]
+            extern "system" {
+                fn DwmSetWindowAttribute(h: *mut std::ffi::c_void, attr: u32, value: *const i32, size: u32) -> i32;
+            }
+            let v = on as i32;
+            // 13 = DWMWA_CLOAK
+            unsafe { DwmSetWindowAttribute(h, 13, &v, 4) };
+        }
+        #[cfg(not(windows))]
+        let _ = on;
+    }
+
     pub fn is_visible(&self) -> bool {
         self.visible.load(Ordering::SeqCst)
     }

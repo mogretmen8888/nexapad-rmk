@@ -1,3 +1,9 @@
+1.18.10
+- Açılışta çıkan siyah pencerenin nedeni giderildi.
+
+1.18.9
+- Windows ile gizli başlayınca pencerenin siyah açılması düzeltildi.
+
 1.18.8
 - Logo değiştirince sabitlenen görev çubuğu ve kısayol ikonları da güncelleniyor.
 
