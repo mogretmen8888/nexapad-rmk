@@ -91,7 +91,9 @@ pub(crate) fn pill(ui: &Ui, id: &str, right: f32, y: f32, label: &str, fillc: Co
 impl App {
     pub fn draw(&mut self, ui: &mut Ui) {
         let t = theme(self.settings.light_theme);
-        ui.painter().rect_filled(rect(0.0, 0.0, W, H), 0.0, t.bg);
+        if self.settings.wallpaper.is_empty() {
+            ui.painter().rect_filled(rect(0.0, 0.0, W, H), 0.0, t.bg);
+        }
         self.solid.clear();
         // tus testine giris / cikis gecisi
         self.test_k = self.tw_test.get(ui, if self.tab == 1 { 1.0 } else { 0.0 });
@@ -191,7 +193,7 @@ impl App {
         // katmanlar (240 genis, dikey ortali)
         let h = 10.0 + 31.0 + 4.0 * 43.0 + 6.0;
         let top = 64.0 + (568.0 - h) / 2.0;
-        ui.painter().rect_filled(rect(28.0, top, 240.0, h), 18.0, t.panel);
+        ui.painter().rect_filled(rect(28.0, top, 240.0, h), 18.0, t.card);
         if ui.is_enabled() {
             self.solid.push(rect(28.0, top, 240.0, h));
         }
@@ -1219,7 +1221,7 @@ impl App {
             }
             for (n, p) in self.plugins.plugins.iter().enumerate() {
                 let on = !self.plugins.disabled.contains(&p.name);
-                egui::Frame::none().fill(t.panel).rounding(14.0).show(ui, |ui| {
+                egui::Frame::none().fill(t.card).rounding(14.0).show(ui, |ui| {
                     ui.set_width(w);
                     let (head, _) = ui.allocate_exact_size(vec2(w, 70.0), Sense::hover());
                     let pr = hit(ui, ("plug", n), head);
@@ -1327,7 +1329,7 @@ impl App {
             for (i, (name, hint, on)) in opts.into_iter().enumerate() {
                 let r = line(ui, 70.0);
                 let p = hit(ui, ("opt", i), r);
-                ui.painter().rect_filled(p.rect, 14.0, brighten(t.panel, p.glow));
+                ui.painter().rect_filled(p.rect, 14.0, brighten(t.card, p.glow));
                 text(ui, pos2(p.rect.left() + 20.0, p.rect.top() + 25.0), Align2::LEFT_CENTER, name, bold(16.0), t.text);
                 text(ui, pos2(p.rect.left() + 20.0, p.rect.top() + 48.0), Align2::LEFT_CENTER, hint, reg(14.0), t.mute);
                 switch(ui, pos2(p.rect.right() - 66.0, p.rect.center().y - 13.0), on, t);
@@ -1464,7 +1466,7 @@ impl App {
             self.show_log = !self.show_log;
         }
         if self.show_log {
-            egui::Frame::none().fill(t.panel).rounding(14.0).inner_margin(14.0).show(ui, |ui| {
+            egui::Frame::none().fill(t.card).rounding(14.0).inner_margin(14.0).show(ui, |ui| {
                 ui.set_width(w - 28.0);
                 egui::ScrollArea::vertical().id_salt("log").max_height(240.0).stick_to_bottom(true).show(ui, |ui| {
                     ui.set_width(w - 28.0);

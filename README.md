@@ -10,7 +10,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.19.5)</strong></a> ·
+    <a href="https://github.com/mogretmen8888/nexapad-rmk/releases/latest"><strong>İndir (v1.21.0)</strong></a> ·
     <a href="#özellikler">Özellikler</a> ·
     <a href="#ekran-görüntüleri">Görseller</a> ·
     <a href="#kurulum">Kurulum</a> ·
@@ -71,7 +71,25 @@
 
 ## Sürüm Notları
 
-### v1.19.5 *(Güncel)*
+### v1.21.0 *(Güncel)*
+
+- Arka plan için "Üret" bölümü ve 12 yeni hazır tasarım.
+
+### v1.20.2
+
+- İç kartlar için saydamlık ayarı eklendi.
+
+### v1.20.1
+
+- Arka plan resmi başlık çubuğunu da kaplıyor (buzlu).
+- Arka plan için bulanıklık ayarı eklendi.
+
+### v1.20.0
+
+- Arka plan resmi: hazır arka planlar, kendi fotoğrafların ve tema seçimi (başlık çubuğundaki resim simgesi).
+- Tasarım dili belgesi eklendi (TASARIM.md).
+
+### v1.19.5
 
 - NexaPad 4x5 firmware 1.6.1: UF2 sonrası takıp çıkarmadan tanınır.
 - USB simgesi yenilendi, sağ üstteki "Bağlı" yazısı kaldırıldı.

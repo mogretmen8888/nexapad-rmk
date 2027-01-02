@@ -1,3 +1,17 @@
+1.21.0
+- Arka plan için "Üret" bölümü ve 12 yeni hazır tasarım.
+
+1.20.2
+- İç kartlar için saydamlık ayarı eklendi.
+
+1.20.1
+- Arka plan resmi başlık çubuğunu da kaplıyor (buzlu).
+- Arka plan için bulanıklık ayarı eklendi.
+
+1.20.0
+- Arka plan resmi: hazır arka planlar, kendi fotoğrafların ve tema seçimi (başlık çubuğundaki resim simgesi).
+- Tasarım dili belgesi eklendi (TASARIM.md).
+
 1.19.5
 - NexaPad 4x5 firmware 1.6.1: UF2 sonrası takıp çıkarmadan tanınır.
 - USB simgesi yenilendi, sağ üstteki "Bağlı" yazısı kaldırıldı.

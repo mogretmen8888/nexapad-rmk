@@ -46,7 +46,10 @@ impl App {
         let (left, right, y) = (bar.left(), bar.right(), bar.center().y);
         let clip = ui.clip_rect();
         ui.set_clip_rect(Rect::from_min_size(Pos2::ZERO - off, screen));
-        ui.painter().rect_filled(bar, 0.0, if self.settings.light_theme { t.panel } else { crate::paint::hex(0x111113) });
+        let all = Rect::from_min_size(Pos2::ZERO - off, screen);
+        if !self.wall.bar(ui, all, bar, self.settings.light_theme) {
+            ui.painter().rect_filled(bar, 0.0, if self.settings.light_theme { t.panel } else { crate::paint::hex(0x111113) });
+        }
         ui.painter().hline(bar.x_range(), bar.bottom() - 0.5, Stroke::new(1.0_f32, t.line));
         if ui.is_enabled() {
             self.solid.push(bar);
@@ -126,7 +129,7 @@ impl App {
 
         // ayarlar, isik, tema
         let rgb = self.light.is_some_and(|l| l.effect != 0 && l.brightness != 0);
-        for (kind, tip) in [(0, "Ayarlar"), (1, if rgb { "Işık: Açık" } else { "Işık: Kapalı" }), (2, "Tema")] {
+        for (kind, tip) in [(0, "Ayarlar"), (1, if rgb { "Işık: Açık" } else { "Işık: Kapalı" }), (2, "Tema"), (3, "Arka plan")] {
             x -= 40.0;
             let p = hit(ui, ("bar-icon", kind), rect(x, y - 18.0, 36.0, 36.0));
             let active = kind == 0 && self.tab == 3;
@@ -136,6 +139,7 @@ impl App {
             match kind {
                 0 => gear(ui, c, t.text),
                 1 => bulb(ui, c, if rgb { hex(0xd6ba94) } else { t.mute }),
+                3 => picture(ui, c, t.text),
                 _ if self.settings.light_theme => sun(ui, c, t.text),
                 _ => moon(ui, c, t.text),
             }
@@ -145,6 +149,7 @@ impl App {
                 match kind {
                     0 => self.tab = 3,
                     1 => self.toggle_rgb(rgb),
+                    3 => self.wall.show(),
                     _ => self.set_theme(!self.settings.light_theme),
                 }
             }
@@ -163,6 +168,15 @@ impl App {
         }
         self.change_base(l);
     }
+}
+
+/// duvar kagidi simgesi: cerceve, gunes, dag
+fn picture(ui: &Ui, c: Pos2, color: Color32) {
+    let (p, s) = (ui.painter(), Stroke::new(1.6_f32, color));
+    p.rect_stroke(Rect::from_center_size(c, vec2(19.0, 16.0)), 3.0, s);
+    p.circle_stroke(c + vec2(-3.5, -2.5), 2.0, s);
+    p.line_segment([c + vec2(-6.0, 7.0), c + vec2(2.0, 0.0)], s);
+    p.line_segment([c + vec2(2.0, 0.0), c + vec2(9.0, 6.0)], s);
 }
 
 fn gear(ui: &Ui, c: Pos2, color: Color32) {

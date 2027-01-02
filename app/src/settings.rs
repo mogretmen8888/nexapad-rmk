@@ -5,6 +5,9 @@ use std::path::PathBuf;
 fn yes() -> bool {
     true
 }
+fn clear() -> u8 {
+    20
+}
 fn one() -> f32 {
     1.0
 }
@@ -51,6 +54,15 @@ pub struct Settings {
     /// Ayrintili sure loglari
     #[serde(default)]
     pub debug_log: bool,
+    /// arka plan: "" yok, "hazir:<ad>" veya "kendi:<dosya>"
+    #[serde(default)]
+    pub wallpaper: String,
+    /// arka plan bulanikligi 0-100
+    #[serde(default)]
+    pub wall_blur: u8,
+    /// kart saydamligi 0-80 (yalnizca arka plan resmi varken)
+    #[serde(default = "clear")]
+    pub card_clear: u8,
     /// kullanicinin efekt basina ayarladigi hiz (0-255); anahtar: efekt no
     #[serde(default)]
     pub effect_speed: std::collections::BTreeMap<String, u8>,
@@ -58,7 +70,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { light_theme: false, close_to_tray: true, monitor_app: String::new(), logo_key: false, anim: 0, bmp_fw: false, pad_scale: 1.0, kb_scale: 1.0, disabled_plugins: Vec::new(), debug_log: false, app_icon: 0, color_presets: Vec::new(), swatches: Vec::new(), effect_speed: Default::default() }
+        Self { light_theme: false, close_to_tray: true, monitor_app: String::new(), logo_key: false, anim: 0, bmp_fw: false, pad_scale: 1.0, kb_scale: 1.0, disabled_plugins: Vec::new(), debug_log: false, wallpaper: String::new(), wall_blur: 0, card_clear: 20, app_icon: 0, color_presets: Vec::new(), swatches: Vec::new(), effect_speed: Default::default() }
     }
 }
 

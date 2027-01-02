@@ -13,6 +13,8 @@ mod status;
 mod tray;
 mod update;
 mod vial;
+mod wallpaper;
+mod generate;
 mod views;
 
 use device::{Cmd, Evt};
@@ -46,6 +48,7 @@ struct App {
     updating: bool,
     devices: Vec<device::Dev>,
     enc_steps: i32,
+    wall: wallpaper::State,
     encoder: [[u16; 2]; 4],
     /// secili cevirme yonu: 0 sola, 1 saga
     enc_dir: Option<usize>,
@@ -173,6 +176,7 @@ impl App {
             updating: std::env::args().any(|a| a == "--guncelleme-test"),
             devices: device::demo(),
             enc_steps: 0,
+            wall: Default::default(),
             encoder: [[1; 2]; 4],
             enc_dir: None,
             vsys: None,
@@ -794,6 +798,9 @@ impl eframe::App for App {
         visuals.panel_fill = t.bg;
         visuals.selection.bg_fill = t.on;
         ctx.set_visuals(visuals);
+        let clear = if self.settings.wallpaper.is_empty() { 0 } else { self.settings.card_clear };
+        crate::paint::CARD_CLEAR.store(clear, std::sync::atomic::Ordering::Relaxed);
+        let t = crate::paint::theme(self.settings.light_theme);
         egui::CentralPanel::default().frame(egui::Frame::none().fill(t.bg)).show(ctx, |ui| {
             titlebar::resize_edges(ui.ctx());
             let offset = titlebar::canvas_offset(ui.ctx().screen_rect().size());
@@ -803,12 +810,33 @@ impl eframe::App for App {
             // tasarimin disindaki siyah kenarlar da "arka plan" sayilir
             let all = Rect::from_min_size(egui::Pos2::ZERO - offset, ui.max_rect().size());
             ui.set_clip_rect(all);
+            self.wall.background(ui, all, &self.settings.wallpaper, self.settings.wall_blur, self.settings.light_theme);
             // ilk eklenen widget en altta kalir: dugme, kutu ve tuslar onceligi alir
             let bg = ui.interact(all, egui::Id::new("bg"), egui::Sense::click());
             self.bg_press = if bg.clicked() { bg.interact_pointer_pos() } else { None };
             ui.set_clip_rect(Rect::from_min_size(egui::Pos2::ZERO, vec2(paint::W, paint::H)));
             self.draw(ui);
         });
+        let (mut wall, mut light) = (self.settings.wallpaper.clone(), self.settings.light_theme);
+        let top = titlebar::canvas_offset(ctx.screen_rect().size()).y;
+        let mut blur = self.settings.wall_blur;
+        let mut clear = self.settings.card_clear;
+        self.wall.window(ctx, t, top, &mut wall, &mut blur, &mut clear, &mut light);
+        if clear != self.settings.card_clear {
+            self.settings.card_clear = clear;
+            self.settings.save();
+        }
+        if blur != self.settings.wall_blur {
+            self.settings.wall_blur = blur;
+            self.settings.save();
+        }
+        if light != self.settings.light_theme {
+            self.set_theme(light);
+        }
+        if wall != self.settings.wallpaper {
+            self.settings.wallpaper = wall;
+            self.settings.save();
+        }
         self.update_modal(ctx, t);
     }
 }

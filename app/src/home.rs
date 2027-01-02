@@ -43,6 +43,7 @@ impl App {
         let k = bezier(0.3, 0.8, 0.25, 1.0, hover);
         let card = p.rect;
         let fill = if self.settings.light_theme { mix(t.panel, t.cap, k) } else { mix(t.panel, t.seg, k) };
+        let fill = fill.gamma_multiply(t.opacity);
         ui.painter().rect_filled(card, 26.0, brighten(fill, p.glow));
         let edge = if self.settings.light_theme { Color32::from_black_alpha((26.0 + 90.0 * k) as u8) } else { white((14.0 + 120.0 * k) as u8) };
         ui.painter().rect_stroke(card, 26.0, Stroke::new(1.2_f32, edge));

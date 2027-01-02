@@ -25,13 +25,27 @@ pub struct Theme {
     pub sel: Color32,
     pub sel_line: Color32,
     pub sel_text: Color32,
+    /// ic kartlar (duvar kagidi acikken yari saydam olabilir)
+    pub card: Color32,
+    pub opacity: f32,
 }
 
+/// kart saydamligi, yuzde
+pub static CARD_CLEAR: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
 pub fn theme(light: bool) -> Theme {
+    let mut t = solid(light);
+    t.opacity = 1.0 - CARD_CLEAR.load(std::sync::atomic::Ordering::Relaxed).min(80) as f32 / 100.0;
+    t.card = t.panel.gamma_multiply(t.opacity);
+    t.glass = t.glass.gamma_multiply(t.opacity);
+    t
+}
+
+fn solid(light: bool) -> Theme {
     if light {
-        Theme { bg: hex(0xe8e8ed), panel: hex(0xf5f5f7), seg: hex(0xdcdce1), text: hex(0x1d1d1f), mute: hex(0x5f5f64), cap: hex(0xffffff), on: hex(0xffffff), primary: hex(0x1d1d1f), on_primary: hex(0xffffff), line: hex(0xd6d6dc), glass: hex(0xf5f5f7), shine: Color32::TRANSPARENT, sel: hex(0xffffff), sel_line: Color32::TRANSPARENT, sel_text: hex(0x1d1d1f) }
+        Theme { bg: hex(0xe8e8ed), panel: hex(0xf5f5f7), seg: hex(0xdcdce1), text: hex(0x1d1d1f), mute: hex(0x5f5f64), cap: hex(0xffffff), on: hex(0xffffff), primary: hex(0x1d1d1f), on_primary: hex(0xffffff), line: hex(0xd6d6dc), glass: hex(0xf5f5f7), shine: Color32::TRANSPARENT, sel: hex(0xffffff), sel_line: Color32::TRANSPARENT, sel_text: hex(0x1d1d1f), card: CLEAR, opacity: 1.0 }
     } else {
-        Theme { bg: hex(0x080809), panel: hex(0x151517), seg: hex(0x232326), text: hex(0xf2f2f3), mute: hex(0x98989d), cap: hex(0x232326), on: hex(0x48484c), primary: hex(0xf2f2f3), on_primary: hex(0x080809), line: hex(0x242427), glass: hex(0x151517), shine: Color32::TRANSPARENT, sel: hex(0x48484c), sel_line: Color32::TRANSPARENT, sel_text: hex(0xf2f2f3) }
+        Theme { bg: hex(0x080809), panel: hex(0x151517), seg: hex(0x232326), text: hex(0xf2f2f3), mute: hex(0x98989d), cap: hex(0x232326), on: hex(0x48484c), primary: hex(0xf2f2f3), on_primary: hex(0x080809), line: hex(0x242427), glass: hex(0x151517), shine: Color32::TRANSPARENT, sel: hex(0x48484c), sel_line: Color32::TRANSPARENT, sel_text: hex(0xf2f2f3), card: CLEAR, opacity: 1.0 }
     }
 }
 
